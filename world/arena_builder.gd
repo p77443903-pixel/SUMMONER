@@ -14,9 +14,9 @@ static func build_arena(root: Node3D, data: Dictionary) -> void:
 	var radius: float = float(data["radius"])
 	var is_circle: bool = (data["shape"] as String) == "circle"
 
-	var m_floor := toon(data["floor_color"] as Color, data["floor_shadow"] as Color, Color.BLACK, 0.0, 0.05)
-	var m_trim := toon(data["trim_color"] as Color, (data["trim_color"] as Color).darkened(0.35), data["trim_color"] as Color, 0.14, 0.18)
-	var m_acc := toon(data["accent_color"] as Color, (data["accent_color"] as Color).darkened(0.42), data["accent_color"] as Color, 1.05, 0.32)
+	var m_floor := toon(data["floor_color"] as Color, data["floor_shadow"] as Color, Color.BLACK, 0.0, 0.04, 0.04, 0.34, Color(0.95, 0.95, 1.0))
+	var m_trim := toon(data["trim_color"] as Color, (data["trim_color"] as Color).darkened(0.38), data["trim_color"] as Color, 0.14, 0.24, 0.72, 0.055, (data["trim_color"] as Color).lightened(0.55))
+	var m_acc := toon(data["accent_color"] as Color, (data["accent_color"] as Color).darkened(0.42), data["accent_color"] as Color, 1.05, 0.36, 0.95, 0.032, Color.WHITE)
 
 	# Solid 400x400 Arena Floor (Layer 1 = World).
 	var floor_body := StaticBody3D.new()
@@ -112,7 +112,16 @@ static func build_physical_boundary(root: Node3D, radius: float, is_circle: bool
 # SHARED MATERIALS & GEOMETRY HELPERS
 # =========================================================================
 
-static func toon(albedo: Color, shadow: Color, emit: Color, energy: float, rim: float) -> ShaderMaterial:
+static func toon(
+	albedo: Color,
+	shadow: Color,
+	emit: Color,
+	energy: float,
+	rim: float,
+	spec_strength: float = 0.14,
+	spec_size: float = 0.14,
+	spec_col: Color = Color(1.0, 0.98, 0.92)
+) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/toon_cel.gdshader") as Shader
 	m.set_shader_parameter("albedo_color", albedo)
@@ -120,6 +129,9 @@ static func toon(albedo: Color, shadow: Color, emit: Color, energy: float, rim: 
 	m.set_shader_parameter("emission_color", emit)
 	m.set_shader_parameter("emission_energy", energy)
 	m.set_shader_parameter("rim_strength", rim)
+	m.set_shader_parameter("specular_strength", spec_strength)
+	m.set_shader_parameter("specular_size", spec_size)
+	m.set_shader_parameter("specular_color", spec_col)
 	return m
 
 

@@ -317,6 +317,20 @@ func _wire_signals() -> void:
 			if vfx != null:
 				vfx.spawn_dust_puff(fighter.global_position + Vector3(0.0, 0.08, 0.0))
 	)
+	fighter.landed.connect(
+		func(impact_speed: float) -> void:
+			if audio != null:
+				audio.play_sfx(&"footstep", -6.0, clampf(0.76 - impact_speed * 0.008, 0.58, 0.85))
+			if vfx != null:
+				vfx.spawn_dust_puff(fighter.global_position + Vector3(0.0, 0.08, 0.0))
+			if camera_rig != null and impact_speed > 9.0:
+				camera_rig.trigger_shake(clampf(impact_speed * 0.007, 0.05, 0.14), 0.12)
+	)
+	fighter.hit_landed_on.connect(
+		func(_pos: Vector3, _dmg: float) -> void:
+			if camera_rig != null:
+				camera_rig.trigger_shake(0.11, 0.10)
+	)
 	fighter.dashed.connect(
 		func() -> void:
 			if audio != null:
@@ -334,6 +348,10 @@ func _wire_signals() -> void:
 			if vfx != null:
 				vfx.spawn_hit_sparks(pos, Color(1.0, 0.34, 0.36))
 				vfx.spawn_damage_number(pos, dmg, true)
+			if hud != null:
+				hud.trigger_hit_flash(clampf(dmg / 40.0, 0.32, 0.72))
+			if camera_rig != null:
+				camera_rig.trigger_shake(0.18, 0.16)
 			if audio != null:
 				audio.play_sfx(&"hit_impact", -2.5, 0.82)
 	)
@@ -467,6 +485,14 @@ func _wire_signals() -> void:
 				var cam3d: Camera3D = camera_rig.camera if camera_rig != null else null
 				gfx_settings.cycle_preset(sun, env, cam3d, get_viewport())
 				hud.set_graphics_label(gfx_settings.get_preset_label())
+				if audio != null:
+					audio.play_sfx(&"ui_click", -6.0)
+	)
+	hud.motion_toggle_requested.connect(
+		func() -> void:
+			if camera_rig != null:
+				camera_rig.reduced_motion = not camera_rig.reduced_motion
+				hud.set_motion_label(camera_rig.reduced_motion)
 				if audio != null:
 					audio.play_sfx(&"ui_click", -6.0)
 	)

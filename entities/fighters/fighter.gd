@@ -6,6 +6,7 @@ extends CharacterBody3D
 signal state_changed(state_label: String)
 signal defeated()
 signal jumped()
+signal landed(impact_speed: float)
 signal dashed()
 signal attack_started(attack_type: String)
 signal dash_cooldown_updated(remaining: float, total: float)
@@ -91,10 +92,13 @@ var _anim_time: float = 0.0
 var _last_state_label: String = "READY"
 var _combo_toggle: bool = false
 var _visual_transparency: float = 0.0
+var _was_on_floor: bool = true
+var _prev_vy: float = 0.0
 
 var _rig: Dictionary = {}
 var _toon_materials: Array[ShaderMaterial] = []
 var _slash_mat: StandardMaterial3D
+var _contact_shadow: MeshInstance3D = null
 
 
 func _ready() -> void:
@@ -117,6 +121,29 @@ func _ready() -> void:
 		_slash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		slash_arc.material_override = _slash_mat
 		slash_arc.visible = false
+
+	_build_contact_shadow()
+
+
+func _build_contact_shadow() -> void:
+	if _contact_shadow != null:
+		return
+	_contact_shadow = MeshInstance3D.new()
+	_contact_shadow.name = "ContactShadow"
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.68
+	cm.bottom_radius = 0.68
+	cm.height = 0.02
+	cm.radial_segments = 16
+	_contact_shadow.mesh = cm
+	_contact_shadow.position = Vector3(0.0, 0.03, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.04, 0.05, 0.10, 0.44)
+	_contact_shadow.material_override = mat
+	_contact_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_contact_shadow)
 
 
 func configure_champion(champ_id: String, damage_mult: float = 1.0) -> void:
@@ -203,10 +230,17 @@ func trigger_dash(world_dir_override: Vector3 = Vector3.ZERO) -> bool:
 	_dash_dir = dir.normalized()
 
 	is_dashing = true
+	if is_attacking:
+		is_attacking = false
+		if attack_hitbox != null:
+			attack_hitbox.set_active(false)
+		if slash_arc != null:
+			slash_arc.visible = false
 	_dash_timer = _dash_duration
 	_dash_cooldown_timer = _dash_cooldown
 	if visual_root != null:
 		visual_root.rotation.y = atan2(_dash_dir.x, _dash_dir.z)
+		visual_root.scale = Vector3(0.92, 0.90, 1.16)
 	dashed.emit()
 	dash_cooldown_updated.emit(_dash_cooldown_timer, _dash_cooldown)
 	return true
@@ -302,6 +336,12 @@ func reset_fighter(spawn_pos: Vector3) -> void:
 	is_attacking = false
 	is_dashing = false
 	is_running = false
+	_was_on_floor = true
+	_prev_vy = 0.0
+	if _contact_shadow != null:
+		_contact_shadow.visible = true
+		_contact_shadow.position = Vector3(0.0, 0.03, 0.0)
+		_contact_shadow.scale = Vector3.ONE
 
 	set_visual_transparency(0.0)
 	if attack_hitbox != null:
@@ -345,9 +385,46 @@ func _physics_process(delta: float) -> void:
 	velocity.z += _knockback_velocity.z * delta * 8.0
 	_knockback_velocity = _knockback_velocity.move_toward(Vector3.ZERO, knockback_decay * delta)
 
+	_prev_vy = velocity.y
 	move_and_slide()
+
+	var now_floor: bool = is_on_floor()
+	if now_floor and not _was_on_floor and _prev_vy < -4.0:
+		var impact: float = absf(_prev_vy)
+		var squash_amt: float = clampf(impact / 28.0, 0.08, 0.24)
+		if visual_root != null:
+			visual_root.scale = Vector3(1.0 + squash_amt * 0.85, 1.0 - squash_amt, 1.0 + squash_amt * 0.85)
+		landed.emit(impact)
+	_was_on_floor = now_floor
+
+	_update_contact_shadow()
 	_update_procedural_animation(delta)
 	_update_state_label()
+
+
+func _update_contact_shadow() -> void:
+	if _contact_shadow == null:
+		return
+	if is_on_floor():
+		_contact_shadow.position = Vector3(0.0, 0.03, 0.0)
+		_contact_shadow.scale = Vector3.ONE
+		return
+	var w3d := get_world_3d()
+	if w3d == null or w3d.direct_space_state == null:
+		return
+	var origin: Vector3 = global_position + Vector3(0.0, 0.25, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3(0.0, -9.0, 0.0), 1)
+	query.collide_with_areas = false
+	var hit: Dictionary = w3d.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		_contact_shadow.visible = false
+	else:
+		_contact_shadow.visible = true
+		var hit_y: float = (hit["position"] as Vector3).y
+		var height: float = maxf(0.0, global_position.y - hit_y)
+		_contact_shadow.global_position = Vector3(global_position.x, hit_y + 0.03, global_position.z)
+		var s: float = clampf(1.0 - height * 0.08, 0.42, 1.0)
+		_contact_shadow.scale = Vector3(s, 1.0, s)
 
 
 func _update_timers(delta: float) -> void:

@@ -129,3 +129,18 @@
   - Enemy/prop/building/wildlife meshes are stylized procedural cel-shaded geometry (not bespoke rigged Blender `.glb` characters yet).
   - Audio beds and SFX are synthesized procedurally (copyright-safe originals; can be swapped for recorded/orchestral royalty-free beds later).
   - Not yet profiled for sustained 60 FPS on a physical Android handset; `GFX: LOW / MED / HIGH` presets included for hardware scaling.
+
+## Session — v0.9.0 Realistic Game Feel & Credibility Pass (`2026-12-28`)
+- Applied the attached `realistic-game` skill/guide (`Realistic-Game-Guide-qaz1if.md`, `Universal-Game-Prompt-maoblr.txt`, `realistic-game-v8lv8e.zip`) directly to `SUMMONER: Worlds Collide` (Godot 4.8 Android) and saved the skill globally.
+- **Material Differentiation (`assets/shaders/toon_cel.gdshader`, `world/arena_builder.gd`)**: Replaced `specular_disabled` flat shading with a 3-step anime value ramp + material-distinct cel specular highlight bands (`specular_strength`, `specular_size`, `specular_color`) so matte stone/roads (`0.04`), metallic/gold trim (`0.72` tight glint), and glossy crystals (`0.95` crisp edge) separate clearly in light and shade.
+- **Non-Psychic LOS AI Perception, Memory & `SEARCH` (`entities/enemies/sentinel/sentinel_enemy.gd`, `world/arena_manager.gd`)**: Replaced raw distance aggro with throttled Layer-1 raycast line-of-sight (`~8 Hz`), stealth awareness, hearing proximity (`4.8m`), `last_known_pos` memory (`4.0s`), and a new `AIState.SEARCH` state (moves to last known spot, looks around, then returns cleanly to `IDLE`). Updated `ArenaManager.get_detected_enemies()` so radar respects LOS/alerts/Boss instead of wallhacking through solid cover.
+- **Physical Weight, Grounding & Interruption (`entities/fighters/fighter.gd`, `sentinel_enemy.gd`)**: Added grounded contact shadow discs under both Fighters (raycast-clamped beneath mid-air jumps!) and Enemies (scaled by tier), `landed(impact_speed)` signal with landing squash/dust/pitch-scaled thud, hit-contact camera punch, and immediate melee/hitbox cancellation on `DASH` (eliminates ghost hitboxes).
+- **Accessibility & Mute-Safe Feedback (`scenes/camera/third_person_camera.gd`, `ui/battle_hud.gd`, `scenes/main/main.gd`)**: Added **`MTN: FULL / LOW`** reduced-motion toggle (suppresses camera shake while preserving damage numbers/rings/rim flash) and a red incoming-damage screen rim flash (`HitVignette`). Fixed default zone pill label (`104m -> 190m`).
+- **Verification**:
+  - `tests/test_worlds_collide_s1.gd`: **25/25 PASSED**
+  - `tests/test_worlds_collide_s2.gd`: **47/47 PASSED**
+  - `tests/test_world_upgrade.gd`: **63/63 PASSED**
+  - `tests/test_realism_feel.gd`: **20/20 PASSED** (**155/155 total**)
+  - Visual comparison renders (`v09_heaven`, `v09_military`, `v09_temple`, `v09_jump_shadow_hit`) verified Bosses now start **`IDLE`** behind solid cover (instead of psychic `CHASING`), transition to **`SEARCHING`** when LOS breaks, `MTN: FULL` aligns cleanly on the top-right bar, and gold/crystal specular highlights pop against matte marble.
+  - Caught & fixed 2 real issues during verification: (1) missing `MTN` / `HitVignette` lines from a parallel edit race on `battle_hud.gd`, and (2) missing dash-cancel edit from a parallel edit race on `fighter.gd` — both verified fixed in final renders & `20/20` green test run.
+- **Untested Conditions**: Physical Android GPU/frame-time profiling (16.7ms budget for 60 FPS) and live multi-touch play feel on a handset remain unverified in this headless VM.

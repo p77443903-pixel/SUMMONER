@@ -151,15 +151,15 @@ func get_nearest_unopened_chest(from_pos: Vector3, max_dist: float = 6.5) -> Are
 
 
 func get_detected_enemies(player_pos: Vector3, detect_range: float = 68.0) -> Array[Dictionary]:
-	## Gameplay-fair radar detection: shows enemies inside range or actively alerted/Boss.
+	## Gameplay-fair radar detection: shows enemies inside LOS, close hearing proximity, alerted, or Boss.
 	var list: Array[Dictionary] = []
 	var r2: float = detect_range * detect_range
 	for m: SentinelEnemy in active_mobs:
 		if not is_instance_valid(m) or m.current_state == SentinelEnemy.AIState.DEAD:
 			continue
 		var d2: float = Vector2(m.global_position.x - player_pos.x, m.global_position.z - player_pos.z).length_squared()
-		var alerted: bool = m.current_state in [SentinelEnemy.AIState.CHASE, SentinelEnemy.AIState.TELEGRAPH, SentinelEnemy.AIState.ATTACK]
-		if d2 <= r2 or alerted or m.is_boss:
+		var alerted: bool = m.current_state in [SentinelEnemy.AIState.CHASE, SentinelEnemy.AIState.SEARCH, SentinelEnemy.AIState.TELEGRAPH, SentinelEnemy.AIState.ATTACK]
+		if m.is_boss or alerted or d2 <= 256.0 or (d2 <= r2 and m.has_line_of_sight):
 			list.append({
 				"pos": Vector2(m.global_position.x, m.global_position.z),
 				"is_boss": m.is_boss,

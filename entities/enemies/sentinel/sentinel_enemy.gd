@@ -5,6 +5,7 @@ extends CharacterBody3D
 enum AIState {
 	IDLE,
 	CHASE,
+	SEARCH,
 	TELEGRAPH,
 	ATTACK,
 	RECOVER,
@@ -23,6 +24,8 @@ signal damaged_at(world_pos: Vector3, damage: float)
 @export var rotation_speed: float = 7.0
 @export var aggro_range: float = 14.0
 @export var leash_range: float = 22.0
+@export var hearing_range: float = 4.8
+@export var memory_duration: float = 4.0
 @export var attack_range: float = 2.65
 @export var telegraph_duration: float = 0.65
 @export var attack_duration: float = 0.24
@@ -52,6 +55,11 @@ var archetype_id: String = "sentinel"
 var is_boss: bool = false
 var _custom_rig_holder: Node3D = null
 
+var last_known_pos: Vector3 = Vector3.ZERO
+var has_line_of_sight: bool = false
+var _memory_timer: float = 0.0
+var _los_check_timer: float = 0.0
+
 var is_stunned: bool:
 	get:
 		return _stun_timer > 0.0
@@ -68,6 +76,7 @@ var _last_anim_name: String = ""
 var _base_core_color: Color = Color(0.95, 0.22, 0.35, 1.0)
 var _toon_materials: Array[ShaderMaterial] = []
 var _core_material: ShaderMaterial = null
+var _contact_shadow: MeshInstance3D = null
 
 var _stun_timer: float = 0.0
 var _slow_timer: float = 0.0
@@ -105,7 +114,29 @@ func _ready() -> void:
 		RigToonApplier.configure_looping(anim_player, ["Idle", "Chase"])
 		_play_anim("Idle", 0.0)
 
+	_build_contact_shadow()
 	_set_state(AIState.IDLE)
+
+
+func _build_contact_shadow() -> void:
+	if _contact_shadow != null:
+		return
+	_contact_shadow = MeshInstance3D.new()
+	_contact_shadow.name = "ContactShadow"
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.78
+	cm.bottom_radius = 0.78
+	cm.height = 0.02
+	cm.radial_segments = 16
+	_contact_shadow.mesh = cm
+	_contact_shadow.position = Vector3(0.0, 0.03, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.04, 0.05, 0.10, 0.42)
+	_contact_shadow.material_override = mat
+	_contact_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_contact_shadow)
 
 
 func apply_realm_theme(armor_col: Color, trim_col: Color, core_col: Color, display_name: String) -> void:
@@ -152,6 +183,9 @@ func apply_realm_archetype(spec: Dictionary) -> void:
 		var built: Dictionary = RealmEnemyBuilder.build_enemy_mesh(_custom_rig_holder, spec)
 		_toon_materials = built["materials"] as Array[ShaderMaterial]
 		_core_material = built["core_material"] as ShaderMaterial
+	if _contact_shadow != null:
+		var s: float = float(ts.get("scale", 1.0))
+		_contact_shadow.scale = Vector3(s, 1.0, s)
 	set_meta("enemy_tier", tier_name)
 	set_meta("enemy_archetype", archetype_id)
 	set_meta("is_boss", is_boss)
@@ -169,6 +203,8 @@ func get_state_name() -> String:
 			return "IDLE"
 		AIState.CHASE:
 			return "CHASING"
+		AIState.SEARCH:
+			return "SEARCHING"
 		AIState.TELEGRAPH:
 			return "WIND-UP"
 		AIState.ATTACK:
@@ -216,7 +252,9 @@ func lose_aggro() -> void:
 		return
 	override_target = null
 	_override_target_timer = 0.0
-	if current_state in [AIState.CHASE, AIState.TELEGRAPH, AIState.ATTACK, AIState.RECOVER]:
+	has_line_of_sight = false
+	_memory_timer = 0.0
+	if current_state in [AIState.CHASE, AIState.SEARCH, AIState.TELEGRAPH, AIState.ATTACK, AIState.RECOVER]:
 		_set_state(AIState.IDLE)
 
 
@@ -225,7 +263,9 @@ func set_override_target(decoy: Node3D, duration: float) -> void:
 		return
 	override_target = decoy
 	_override_target_timer = duration
-	if current_state == AIState.IDLE:
+	has_line_of_sight = true
+	last_known_pos = decoy.global_position
+	if current_state in [AIState.IDLE, AIState.SEARCH]:
 		_set_state(AIState.CHASE)
 
 
@@ -247,6 +287,10 @@ func reset_enemy(spawn_position: Vector3) -> void:
 	_knockback_velocity = Vector3.ZERO
 	_state_timer = 0.0
 	_flash_timer = 0.0
+	has_line_of_sight = false
+	last_known_pos = spawn_position
+	_memory_timer = 0.0
+	_los_check_timer = 0.0
 	clear_statuses()
 
 	if body_collision != null:
@@ -268,6 +312,34 @@ func reset_enemy(spawn_position: Vector3) -> void:
 	_update_flash_shader(0.0)
 	_set_core_glow(_base_core_color, 1.6)
 	_set_state(AIState.IDLE)
+
+
+func can_perceive_target(dist: float) -> bool:
+	## True if enemy sees target cleanly (unobstructed LOS within aggro_range) or hears close movement.
+	var act: Node3D = _get_active_target()
+	if act == null or not is_instance_valid(act):
+		return false
+	# Stealth breaks sight unless target is literally right beside the enemy.
+	if act is Fighter and (act as Fighter).is_stealth and override_target == null:
+		return dist <= 2.4
+	if dist <= hearing_range:
+		return true
+	if dist > leash_range:
+		return false
+	return _check_ray_los(act)
+
+
+func _check_ray_los(act: Node3D) -> bool:
+	var w3d := get_world_3d()
+	if w3d == null or w3d.direct_space_state == null:
+		return true
+	var from_pos: Vector3 = global_position + Vector3(0.0, 1.45, 0.0)
+	var to_pos: Vector3 = act.global_position + Vector3(0.0, 1.15, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(from_pos, to_pos, 1) # Layer 1 = Solid World Geometry
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	var hit: Dictionary = w3d.direct_space_state.intersect_ray(query)
+	return hit.is_empty()
 
 
 func _physics_process(delta: float) -> void:
@@ -296,17 +368,34 @@ func _physics_process(delta: float) -> void:
 	var target_alive: bool = _is_target_alive()
 	var eff_speed: float = move_speed * (_slow_mult if _slow_timer > 0.0 else 1.0)
 
+	# Throttled real Line-of-Sight perception check (~8 Hz per mob for mobile efficiency).
+	_los_check_timer -= delta
+	if _los_check_timer <= 0.0:
+		_los_check_timer = 0.12
+		if target_alive and (dist_to_target <= aggro_range or current_state in [AIState.CHASE, AIState.SEARCH]):
+			has_line_of_sight = can_perceive_target(dist_to_target)
+			if has_line_of_sight:
+				var act := _get_active_target()
+				if act != null:
+					last_known_pos = act.global_position
+					_memory_timer = memory_duration
+		else:
+			has_line_of_sight = false
+
 	match current_state:
 		AIState.IDLE:
 			velocity.x = move_toward(velocity.x, 0.0, chase_acceleration * delta)
 			velocity.z = move_toward(velocity.z, 0.0, chase_acceleration * delta)
 			_set_core_glow(_base_core_color, 1.5)
-			if target_alive and dist_to_target <= aggro_range:
+			if target_alive and dist_to_target <= aggro_range and has_line_of_sight:
 				_set_state(AIState.CHASE)
 
 		AIState.CHASE:
 			if not target_alive or dist_to_target > leash_range:
 				_set_state(AIState.IDLE)
+			elif not has_line_of_sight and override_target == null:
+				_memory_timer = memory_duration
+				_set_state(AIState.SEARCH)
 			elif dist_to_target <= attack_range:
 				_set_state(AIState.TELEGRAPH)
 			else:
@@ -314,6 +403,30 @@ func _physics_process(delta: float) -> void:
 				velocity.x = move_toward(velocity.x, dir.x * eff_speed, chase_acceleration * delta)
 				velocity.z = move_toward(velocity.z, dir.z * eff_speed, chase_acceleration * delta)
 				_face_direction(dir, delta)
+
+		AIState.SEARCH:
+			_memory_timer = maxf(0.0, _memory_timer - delta)
+			_set_core_glow(Color(1.0, 0.80, 0.24, 1.0), 1.9)
+			if not target_alive:
+				_set_state(AIState.IDLE)
+			elif dist_to_target <= aggro_range and has_line_of_sight:
+				_set_state(AIState.CHASE)
+			elif _memory_timer <= 0.0:
+				_set_state(AIState.IDLE)
+			else:
+				var to_last := last_known_pos - global_position
+				to_last.y = 0.0
+				if to_last.length() > 1.8:
+					var sdir := to_last.normalized()
+					velocity.x = move_toward(velocity.x, sdir.x * eff_speed * 0.72, chase_acceleration * delta)
+					velocity.z = move_toward(velocity.z, sdir.z * eff_speed * 0.72, chase_acceleration * delta)
+					_face_direction(sdir, delta)
+				else:
+					# Look around at last known position before giving up!
+					velocity.x = move_toward(velocity.x, 0.0, chase_acceleration * delta)
+					velocity.z = move_toward(velocity.z, 0.0, chase_acceleration * delta)
+					if visual_root != null:
+						visual_root.rotation.y += sin(_state_timer * 2.6) * delta * 1.4
 
 		AIState.TELEGRAPH:
 			velocity.x = move_toward(velocity.x, 0.0, chase_acceleration * delta)
@@ -345,8 +458,10 @@ func _physics_process(delta: float) -> void:
 			velocity.z = move_toward(velocity.z, 0.0, chase_acceleration * delta)
 			_set_core_glow(_base_core_color.darkened(0.18), 1.3)
 			if _state_timer >= recover_duration:
-				if target_alive and dist_to_target <= aggro_range:
+				if target_alive and dist_to_target <= aggro_range and has_line_of_sight:
 					_set_state(AIState.CHASE)
+				elif target_alive and _memory_timer > 0.0:
+					_set_state(AIState.SEARCH)
 				else:
 					_set_state(AIState.IDLE)
 
@@ -354,8 +469,10 @@ func _physics_process(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, 0.0, chase_acceleration * delta)
 			velocity.z = move_toward(velocity.z, 0.0, chase_acceleration * delta)
 			if _state_timer >= stagger_duration:
-				if target_alive and dist_to_target <= aggro_range:
+				if target_alive and dist_to_target <= aggro_range and has_line_of_sight:
 					_set_state(AIState.CHASE)
+				elif target_alive and _memory_timer > 0.0:
+					_set_state(AIState.SEARCH)
 				else:
 					_set_state(AIState.IDLE)
 
@@ -401,6 +518,8 @@ func _set_state(next_state: AIState) -> void:
 			_play_anim("Idle", 0.16)
 		AIState.CHASE:
 			_play_anim("Chase", 0.14)
+		AIState.SEARCH:
+			_play_anim("Chase", 0.18, 0.80)
 		AIState.TELEGRAPH:
 			_play_anim("Telegraph", 0.08, 1.25)
 			telegraph_started.emit()

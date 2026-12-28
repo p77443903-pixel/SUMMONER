@@ -16,6 +16,7 @@ signal interact_requested()
 signal swap_weapon_requested()
 signal medkit_requested()
 signal grenade_requested()
+signal motion_toggle_requested()
 
 var joystick: TouchJoystick
 var champ_name_label: Label
@@ -43,14 +44,17 @@ var interact_button: Button
 var event_banner_panel: PanelContainer
 var event_banner_label: Label
 var toast_label: Label
+var hit_vignette: Panel
 var _event_banner_timer: float = 0.0
 var _toast_timer: float = 0.0
+var _hit_flash_alpha: float = 0.0
 
 var dash_button: Button
 var attack_button: Button
 var jump_button: Button
 var audio_button: Button
 var gfx_button: Button
+var motion_button: Button
 var skill_buttons: Dictionary = {}
 
 var modal_panel: PanelContainer
@@ -73,6 +77,10 @@ func _process(delta: float) -> void:
 		_toast_timer = maxf(0.0, _toast_timer - delta)
 		if _toast_timer == 0.0 and toast_label != null:
 			toast_label.visible = false
+	if _hit_flash_alpha > 0.0 and hit_vignette != null:
+		_hit_flash_alpha = maxf(0.0, _hit_flash_alpha - delta * 2.8)
+		hit_vignette.modulate.a = _hit_flash_alpha
+		hit_vignette.visible = _hit_flash_alpha > 0.01
 
 
 func configure_champion_hud(champ: Dictionary, matchup: Dictionary) -> void:
@@ -214,6 +222,19 @@ func set_audio_label(label: String) -> void:
 func set_graphics_label(label: String) -> void:
 	if gfx_button != null:
 		gfx_button.text = label
+
+
+func set_motion_label(reduced: bool) -> void:
+	if motion_button != null:
+		motion_button.text = "MTN: LOW" if reduced else "MTN: FULL"
+
+
+func trigger_hit_flash(strength: float = 0.55) -> void:
+	if hit_vignette == null:
+		return
+	_hit_flash_alpha = clampf(strength, 0.0, 0.85)
+	hit_vignette.modulate.a = _hit_flash_alpha
+	hit_vignette.visible = true
 
 
 func update_playzone_text(status_text: String, outside: bool) -> void:
@@ -363,22 +384,39 @@ func _build_ui() -> void:
 	zone_status_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.12, 0.24, 0.78), Color(0.26, 0.88, 1.0, 0.80), 6.0))
 	root.add_child(zone_status_panel)
 	zone_status_label = Label.new()
-	zone_status_label.text = "SAFE ZONE: 104m"
+	zone_status_label.text = "SAFE ZONE: 190m"
 	zone_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	zone_status_label.add_theme_font_size_override("font_size", 11)
 	zone_status_label.add_theme_color_override("font_color", Color(0.68, 0.94, 1.0))
 	zone_status_panel.add_child(zone_status_label)
 
-	# Top-right Utility Buttons: GFX, SFX, RESET, LOBBY.
+	# Full-screen red rim flash on incoming damage (non-colorblind, mute-safe cue).
+	hit_vignette = Panel.new()
+	hit_vignette.name = "HitVignette"
+	hit_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hit_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hit_vignette.visible = false
+	var v_style := StyleBoxFlat.new()
+	v_style.bg_color = Color(0.95, 0.16, 0.20, 0.08)
+	v_style.border_color = Color(1.0, 0.22, 0.24, 0.78)
+	v_style.set_border_width_all(12)
+	hit_vignette.add_theme_stylebox_override("panel", v_style)
+	root.add_child(hit_vignette)
+
+	# Top-right Utility Buttons: MTN, GFX, SFX, RESET, LOBBY.
 	var tr := HBoxContainer.new()
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr.offset_left = -356
+	tr.offset_left = -454
 	tr.offset_top = 16
 	tr.offset_right = -18
 	tr.offset_bottom = 54
 	tr.alignment = BoxContainer.ALIGNMENT_END
 	tr.add_theme_constant_override("separation", 8)
 	root.add_child(tr)
+
+	motion_button = _util_btn("MTN: FULL", 86)
+	motion_button.pressed.connect(func() -> void: motion_toggle_requested.emit())
+	tr.add_child(motion_button)
 
 	gfx_button = _util_btn("GFX: MED", 80)
 	gfx_button.pressed.connect(func() -> void: graphics_toggle_requested.emit())

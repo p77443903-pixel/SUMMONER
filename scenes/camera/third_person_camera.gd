@@ -22,6 +22,7 @@ extends Node3D
 var yaw: float = 0.0
 var pitch: float = deg_to_rad(-18.0)
 var current_distance: float = 6.2
+var reduced_motion: bool = false
 
 var _right_mouse_dragging: bool = false
 var _look_touch_index: int = -1
@@ -75,6 +76,8 @@ func orbit(delta_yaw: float, delta_pitch: float) -> void:
 
 
 func trigger_shake(intensity: float = 0.28, duration: float = 0.28) -> void:
+	if reduced_motion:
+		return
 	_shake_intensity = maxf(_shake_intensity, intensity)
 	_shake_duration = maxf(duration, 0.05)
 	_shake_timer = maxf(_shake_timer, duration)

@@ -2,8 +2,12 @@
 
 An anime-inspired 3D Action RPG / PvPvE Arena game built with **Godot 4.8** and **GDScript**, targeting **Android** first.
 
-## Current Release — 400m × 400m Complete Battle Royale World Upgrade (`v0.8.0-world-upgrade`)
-Native Godot 4.8 Android upgrade transforming all 5 arenas into **`400m × 400m` battle royale worlds** with 7 named POIs per realm, outer settlements & road networks, enterable buildings, climbable hills, distinct **arena-specific enemy ecosystems + unique Bosses** (9 enemies/realm), **6 loot container types & weapon inventory** (5 rarities, medkits, grenades), **interactive environmental traps** affecting both players and enemies, **23 SFX + 5 looping realm ambience beds**, live corner **`BattleMinimap`**, zoomable/pannable full-screen **`TacticalMapOverlay` (`M`)**, Playzone event banners, and lightweight living **wildlife**.
+## Current Release — Realistic Game Feel & Credibility Pass (`v0.9.0-realism-feel`)
+Applied the attached `realistic-game` diagnostic & credibility workflow on top of the **400m × 400m Godot 4.8 Android** build:
+- **3-step cel shading & material separation** (`assets/shaders/toon_cel.gdshader` + `ArenaBuilder.toon()`): matte stone/roads vs. sharp gleaming gold/metal trim vs. glossy glowing crystal energy.
+- **Non-psychic LOS AI perception, memory & `SEARCH` state** (`SentinelEnemy`): throttled Layer-1 raycast line-of-sight, stealth awareness, `last_known_pos` tracking, look-around search, and clean return to `IDLE`. Fair radar detection respects LOS & alert state.
+- **Physical weight, grounded contact shadows & clean interruption** (`Fighter` + `SentinelEnemy`): raycasted contact shadows beneath jumps, landing squash + dust + pitch-scaled thud, hit-contact camera punch, and immediate melee/hitbox cancellation on `DASH`.
+- **Accessibility & mute-safe feedback**: **`MTN: FULL / LOW`** reduced-motion toggle (`ThirdPersonCamera.reduced_motion`) + red screen-edge incoming damage rim flash (`HitVignette`).
 
 ### Playable Champions & Ability Kits (`data/champion_registry.gd` + `systems/ability_executor.gd`)
 | Champion | Class | Home Realm | HP | S1 | S2 | ULT |
@@ -26,7 +30,7 @@ Native Godot 4.8 Android upgrade transforming all 5 arenas into **`400m × 400m`
 | Full Tactical Map | Tap Corner Minimap | `M` |
 | Swap Weapon / Medkit / Grenade | Inventory Bar buttons | Click button |
 | Camera Orbit | Drag right side of screen | Right-click drag / `Q` & `E` |
-| Graphics / Audio / Reset / Lobby | Top-right utility buttons | `R` (Reset) / Click |
+| Motion / Graphics / Audio / Reset / Lobby | Top-right utility buttons | `R` (Reset) / Click |
 
 ## Documentation
 - [GDD.md](GDD.md) — Game design & Worlds Collide overview
@@ -40,7 +44,8 @@ godot4 --headless --path . --import --quit
 godot4 --headless --path . -s res://tests/test_worlds_collide_s1.gd
 godot4 --headless --path . -s res://tests/test_worlds_collide_s2.gd
 godot4 --headless --path . -s res://tests/test_world_upgrade.gd
+godot4 --headless --path . -s res://tests/test_realism_feel.gd
 ```
 
 ## Installing on Android
-Download `SUMMONER-worlds-collide-v08-debug.apk` from the repository's **Releases** page (`v0.8.0-world-upgrade`). If you installed an earlier CI build, uninstall it first (CI generates a fresh debug keystore per run), enable *Install unknown apps*, and install directly.
+Download `SUMMONER-worlds-collide-v09-debug.apk` from the repository's **Releases** page (`v0.9.0-realism-feel`). If you installed an earlier CI build, uninstall it first (CI generates a fresh debug keystore per run), enable *Install unknown apps*, and install directly.

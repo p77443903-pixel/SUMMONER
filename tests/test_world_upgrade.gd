@@ -121,7 +121,8 @@ func _run_all() -> void:
 	_assert(arena_mgr.active_chests.size() == chests_before_boss + 1, "Boss defeat drops Mythic boss_reward chest")
 
 	# 6. Minimap, Tactical Map overlay & Playzone banners/shrinking/damage!
-	var detected: Array[Dictionary] = arena_mgr.get_detected_enemies(fighter.global_position, 68.0)
+	var detect_anchor: Vector3 = arena_mgr.active_mobs[0].global_position + Vector3(0.0, 0.0, 8.0)
+	var detected: Array[Dictionary] = arena_mgr.get_detected_enemies(detect_anchor, 68.0)
 	_assert(detected.size() > 0, "Fair radar detection reports nearby/alerted enemies (%d)" % detected.size())
 	_assert(hud.minimap != null and hud.tactical_map != null, "Live BattleMinimap & TacticalMapOverlay present")
 	var opened_map: bool = hud.toggle_tactical_map()

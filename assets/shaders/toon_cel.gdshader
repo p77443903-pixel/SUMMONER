@@ -19,8 +19,40 @@ uniform float specular_size : hint_range(0.005, 0.55) = 0.12;
 uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
+// --- Phase 1 Realism Polish: optional procedural surface detail (all OFF by default so every
+// existing material call site / test keeps its exact original flat-toon appearance). When
+// detail_strength > 0, a tileable NoiseTexture2D breaks up "flat plastic" floors/pillars with
+// subtle albedo variation, cracks, and roughness/bump-like shading -- without adding texture
+// sampling cost unless a realm material explicitly opts in via ArenaBuilder.toon_detailed().
+uniform sampler2D detail_noise : hint_default_white, repeat_enable;
+uniform float detail_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float detail_scale : hint_range(0.05, 8.0) = 0.65;
+uniform float crack_strength : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 emissive_rune_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float emissive_rune_strength : hint_range(0.0, 4.0) = 0.0;
+
+varying vec3 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
 void fragment() {
 	vec3 base_col = mix(albedo_color.rgb, flash_color.rgb, flash_amount);
+
+	float noise_sample = 0.5;
+	if (detail_strength > 0.001 || crack_strength > 0.001 || emissive_rune_strength > 0.001) {
+		// World-space UV so large floors/pillars get continuous, non-stretching surface grain.
+		vec2 world_uv = world_pos.xz * detail_scale * 0.1;
+		noise_sample = texture(detail_noise, world_uv).r;
+	}
+
+	if (detail_strength > 0.001) {
+		// Gentle albedo + roughness-like bump variation (stone tile / weathering look).
+		float grain = (noise_sample - 0.5) * detail_strength;
+		base_col = clamp(base_col + grain * 0.22, 0.0, 1.0);
+	}
+
 	ALBEDO = base_col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
@@ -28,7 +60,23 @@ void fragment() {
 	// Subtle cool-tinted fresnel rim keeps silhouettes distinct even inside shadow bands.
 	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 	float rim = pow(1.0 - ndotv, rim_power) * rim_strength;
-	EMISSION = emission_color.rgb * emission_energy + rim_color.rgb * rim * 0.22 + flash_color.rgb * flash_amount * 0.78;
+	vec3 emission = emission_color.rgb * emission_energy + rim_color.rgb * rim * 0.22 + flash_color.rgb * flash_amount * 0.78;
+
+	if (crack_strength > 0.001) {
+		// Thin dark crack veins carved from the same noise field (cheap, no extra texture read).
+		float crack = smoothstep(0.46, 0.50, noise_sample) * (1.0 - smoothstep(0.50, 0.54, noise_sample));
+		base_col = mix(base_col, base_col * 0.35, crack * crack_strength);
+		ALBEDO = base_col;
+	}
+
+	if (emissive_rune_strength > 0.001) {
+		// Faint glowing realm-rune veins riding the same noise field as the cracks, so emissive
+		// detail and surface detail stay spatially coherent on a single flat material.
+		float rune_mask = smoothstep(0.58, 0.62, noise_sample) * (1.0 - smoothstep(0.62, 0.66, noise_sample));
+		emission += emissive_rune_color.rgb * rune_mask * emissive_rune_strength;
+	}
+
+	EMISSION = emission;
 }
 
 void light() {

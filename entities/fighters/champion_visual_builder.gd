@@ -9,12 +9,15 @@ static func build(parent: Node3D, champ: Dictionary) -> Dictionary:
 		child.queue_free()
 
 	var cid: String = champ["id"] as String
-	var m_prim: ShaderMaterial = _unique_toon(champ["primary_color"] as Color, Color(0.32, 0.34, 0.52), Color.BLACK, 0.0, 0.22)
-	var m_sec: ShaderMaterial = _unique_toon(champ["secondary_color"] as Color, Color(0.28, 0.28, 0.44), Color.BLACK, 0.0, 0.24)
-	var m_acc: ShaderMaterial = _unique_toon(champ["accent_color"] as Color, Color(0.20, 0.26, 0.42), champ["accent_color"] as Color, 0.85, 0.35)
+	# Phase 1 Realism Polish: armor/cloth/weapon rim-light tints to the Champion's own accent
+	# color so each silhouette reads distinctly in combat; skin keeps a neutral warm rim.
+	var champ_rim: Color = champ["accent_color"] as Color
+	var m_prim: ShaderMaterial = _unique_toon(champ["primary_color"] as Color, Color(0.32, 0.34, 0.52), Color.BLACK, 0.0, 0.22, champ_rim)
+	var m_sec: ShaderMaterial = _unique_toon(champ["secondary_color"] as Color, Color(0.28, 0.28, 0.44), Color.BLACK, 0.0, 0.24, champ_rim)
+	var m_acc: ShaderMaterial = _unique_toon(champ["accent_color"] as Color, Color(0.20, 0.26, 0.42), champ["accent_color"] as Color, 0.85, 0.35, champ_rim)
 	var m_skin: ShaderMaterial = _unique_toon(champ["skin_color"] as Color, Color(0.76, 0.58, 0.56), Color.BLACK, 0.0, 0.14)
-	var m_hair: ShaderMaterial = _unique_toon(champ["hair_color"] as Color, Color(0.22, 0.22, 0.38), Color.BLACK, 0.0, 0.24)
-	var m_wpn: ShaderMaterial = _unique_toon(champ["weapon_color"] as Color, Color(0.24, 0.24, 0.38), champ["weapon_color"] as Color, 0.95 if cid != "vance" else 0.15, 0.40)
+	var m_hair: ShaderMaterial = _unique_toon(champ["hair_color"] as Color, Color(0.22, 0.22, 0.38), Color.BLACK, 0.0, 0.24, champ_rim)
+	var m_wpn: ShaderMaterial = _unique_toon(champ["weapon_color"] as Color, Color(0.24, 0.24, 0.38), champ["weapon_color"] as Color, 0.95 if cid != "vance" else 0.15, 0.40, champ_rim)
 
 	var mats: Array[ShaderMaterial] = [m_prim, m_sec, m_acc, m_skin, m_hair, m_wpn]
 
@@ -144,7 +147,7 @@ static func build(parent: Node3D, champ: Dictionary) -> Dictionary:
 	}
 
 
-static func _unique_toon(albedo: Color, shadow: Color, emit: Color, emit_energy: float, rim: float) -> ShaderMaterial:
+static func _unique_toon(albedo: Color, shadow: Color, emit: Color, emit_energy: float, rim: float, rim_col: Color = Color(0.82, 0.92, 1.0, 1.0)) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://assets/shaders/toon_cel.gdshader") as Shader
 	mat.set_shader_parameter("albedo_color", albedo)
@@ -152,6 +155,9 @@ static func _unique_toon(albedo: Color, shadow: Color, emit: Color, emit_energy:
 	mat.set_shader_parameter("emission_color", emit)
 	mat.set_shader_parameter("emission_energy", emit_energy)
 	mat.set_shader_parameter("rim_strength", rim)
+	# Phase 1 Realism Polish: rim-light tinted with the Champion's own accent color (instead of
+	# the shader's generic cool-blue default) so each silhouette reads distinctly in combat.
+	mat.set_shader_parameter("rim_color", rim_col)
 	mat.set_shader_parameter("flash_amount", 0.0)
 	return mat
 

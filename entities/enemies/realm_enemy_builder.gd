@@ -14,9 +14,9 @@ static func build_enemy_mesh(holder: Node3D, spec: Dictionary) -> Dictionary:
 	var c_glow: Color = spec.get("glow", Color(0.3, 0.9, 1.0)) as Color
 	var sc: float = float(EnemyRegistry.get_tier_stats(spec.get("tier", "NORMAL") as String)["scale"])
 
-	var m_pri := _toon(c_pri, c_pri.darkened(0.45), Color.BLACK, 0.0, 0.18)
-	var m_acc := _toon(c_acc, c_acc.darkened(0.45), c_acc, 0.10, 0.22)
-	var m_glow := _toon(c_glow, c_glow.darkened(0.35), c_glow, 1.45, 0.35)
+	var m_pri := _toon(c_pri, c_pri.darkened(0.45), Color.BLACK, 0.0, 0.18, c_glow)
+	var m_acc := _toon(c_acc, c_acc.darkened(0.45), c_acc, 0.10, 0.22, c_glow)
+	var m_glow := _toon(c_glow, c_glow.darkened(0.35), c_glow, 1.45, 0.35, c_glow)
 	var mats: Array[ShaderMaterial] = [m_pri, m_acc, m_glow]
 
 	var root := Node3D.new()
@@ -127,7 +127,7 @@ static func build_enemy_mesh(holder: Node3D, spec: Dictionary) -> Dictionary:
 	return {"root": root, "materials": mats, "core_material": m_glow}
 
 
-static func _toon(albedo: Color, shadow: Color, emit: Color, energy: float, rim: float) -> ShaderMaterial:
+static func _toon(albedo: Color, shadow: Color, emit: Color, energy: float, rim: float, rim_col: Color = Color(0.82, 0.92, 1.0, 1.0)) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/toon_cel.gdshader") as Shader
 	m.set_shader_parameter("albedo_color", albedo)
@@ -135,6 +135,9 @@ static func _toon(albedo: Color, shadow: Color, emit: Color, energy: float, rim:
 	m.set_shader_parameter("emission_color", emit)
 	m.set_shader_parameter("emission_energy", energy)
 	m.set_shader_parameter("rim_strength", rim)
+	# Phase 1 Realism Polish: enemy/boss rim-light tinted with their own glow accent color
+	# for a clearer, more readable silhouette against busy realm backgrounds.
+	m.set_shader_parameter("rim_color", rim_col)
 	return m
 
 

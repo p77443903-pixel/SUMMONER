@@ -8,8 +8,10 @@ extends Node3D
 @onready var hud: BattleHUD = $BattleHUD
 @onready var audio: AudioManager = $AudioManager
 @onready var vfx: VFXManager = $VFXManager
+@onready var ritual: SummoningRitual = $SummoningRitual
 
 var in_match: bool = false
+var ritual_active: bool = false
 var current_champion_id: String = "aurelius"
 var current_arena_id: String = "heaven_kingdom"
 var current_matchup: Dictionary = {}
@@ -54,7 +56,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not in_match and camera_rig != null:
+	if not in_match and not ritual_active and camera_rig != null:
 		_lobby_orbit_angle += delta * 0.22
 		camera_rig.yaw = _lobby_orbit_angle
 		camera_rig.pitch = deg_to_rad(-16.0)
@@ -62,7 +64,7 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not in_match or fighter == null:
+	if not in_match or ritual_active or fighter == null:
 		return
 
 	if camera_rig != null:
@@ -125,7 +127,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not in_match:
+	if not in_match or ritual_active:
 		return
 	if event.is_action_pressed(&"reset_arena"):
 		reset_match()
@@ -145,7 +147,7 @@ func _try_interact_nearest_chest() -> void:
 		chest.open_chest(fighter)
 
 
-func enter_arena(champion_id: String, arena_id: String) -> void:
+func enter_arena(champion_id: String, arena_id: String, play_intro: bool = false) -> void:
 	current_champion_id = champion_id
 	current_arena_id = arena_id
 	current_matchup = ChampionRegistry.get_matchup_info(champion_id, arena_id)
@@ -174,7 +176,6 @@ func enter_arena(champion_id: String, arena_id: String) -> void:
 	_apply_current_gfx()
 
 	lobby.hide_lobby()
-	hud.visible = true
 	hud.reset_controls()
 	hud.configure_champion_hud(champ_data, current_matchup)
 	if inventory != null:
@@ -185,9 +186,34 @@ func enter_arena(champion_id: String, arena_id: String) -> void:
 	if audio != null:
 		hud.set_audio_label(audio.get_button_label())
 		audio.play_ambience(arena_id)
-		audio.play_sfx(&"boss_spawn", -6.0)
 	if gfx_settings != null:
 		hud.set_graphics_label(gfx_settings.get_preset_label())
+
+	if play_intro and ritual != null:
+		# Summoning Ritual plays on top of the already-fully-initialized match: HUD stays
+		# hidden/input stays locked until the 3.5s cinematic finishes or SKIP is pressed.
+		# Realm mob AI is paused too so nothing can ambush the Champion mid-materialization.
+		hud.visible = false
+		ritual_active = true
+		if arena_manager != null:
+			arena_manager.set_mobs_frozen(true)
+		var accent: Color = champ_data.get("accent_color", Color(0.42, 0.82, 1.0)) as Color
+		ritual.play(fighter, camera_rig, arena_manager.get_arena_geometry(), accent)
+		if audio != null:
+			audio.play_sfx(&"gate_unseal", -3.0)
+	else:
+		hud.visible = true
+		if audio != null:
+			audio.play_sfx(&"boss_spawn", -6.0)
+
+
+func _on_ritual_finished() -> void:
+	ritual_active = false
+	hud.visible = true
+	if arena_manager != null:
+		arena_manager.set_mobs_frozen(false)
+	if audio != null:
+		audio.play_sfx(&"boss_spawn", -6.0)
 
 
 func reset_match() -> void:
@@ -218,6 +244,9 @@ func reset_match() -> void:
 
 
 func return_to_lobby() -> void:
+	if ritual_active and ritual != null:
+		ritual.skip()
+		ritual_active = false
 	if ability_executor != null:
 		ability_executor.clear_all()
 	if playzone != null:
@@ -241,6 +270,7 @@ func _apply_current_gfx() -> void:
 
 func _enter_lobby_mode() -> void:
 	in_match = false
+	ritual_active = false
 	hud.visible = false
 	hud.hide_modal()
 	lobby.show_lobby()
@@ -287,7 +317,8 @@ func _wire_signals() -> void:
 			if not in_match:
 				_apply_preview(cid, aid)
 	)
-	lobby.enter_arena_requested.connect(enter_arena)
+	lobby.enter_arena_requested.connect(func(cid: String, aid: String) -> void: enter_arena(cid, aid, true))
+	ritual.ritual_finished.connect(_on_ritual_finished)
 
 	arena_manager.all_mobs_defeated.connect(
 		func() -> void:

@@ -15,16 +15,22 @@ var _matchup_panel: PanelContainer
 var _matchup_label: Label
 var _enter_btn: Button
 var _champ_detail_label: Label
+var _pedestal_container: SubViewportContainer
+var _pedestal_preview: SummonPedestalPreview
 
 
 func _ready() -> void:
 	_build_ui()
 	_refresh_selection_ui()
+	if _pedestal_preview != null:
+		_pedestal_preview.show_champion(selected_champion_id)
 
 
 func show_lobby() -> void:
 	visible = true
 	_refresh_selection_ui()
+	if _pedestal_preview != null:
+		_pedestal_preview.show_champion(selected_champion_id)
 
 
 func hide_lobby() -> void:
@@ -36,6 +42,8 @@ func select_champion(champ_id: String) -> void:
 		return
 	selected_champion_id = champ_id
 	_refresh_selection_ui()
+	if _pedestal_preview != null:
+		_pedestal_preview.show_champion(selected_champion_id)
 	selection_changed.emit(selected_champion_id, selected_arena_id)
 
 
@@ -58,7 +66,24 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
 
-	# Subtle translucent dark anime glass tint so the live 3D arena gleams behind!
+	# Phase 1 Professional Summon Gate Lobby: live 3D SubViewport preview of the selected
+	# Champion, rotating on a lit summoning pedestal, positioned behind the dark translucent
+	# fantasy UI cards (drawn after it below) so it reads through the glass like a stage light.
+	_pedestal_container = SubViewportContainer.new()
+	_pedestal_container.name = "SummonPedestalContainer"
+	_pedestal_container.stretch = true
+	_pedestal_container.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_pedestal_container.offset_left = -180
+	_pedestal_container.offset_top = 70
+	_pedestal_container.offset_right = 180
+	_pedestal_container.offset_bottom = 490
+	_pedestal_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_pedestal_container)
+
+	_pedestal_preview = SummonPedestalPreview.new()
+	_pedestal_container.add_child(_pedestal_preview)
+
+	# Subtle translucent dark anime glass tint so the live 3D arena AND pedestal preview gleam behind!
 	var backdrop := ColorRect.new()
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	backdrop.color = Color(0.04, 0.05, 0.12, 0.58)

@@ -57,6 +57,12 @@ var gfx_button: Button
 var motion_button: Button
 var skill_buttons: Dictionary = {}
 
+# Phase 1 Clean HUD: Pause/Settings gear + its collapsible panel (holds MTN/GFX/SFX/RESET/LOBBY).
+var gear_button: Button
+var settings_panel: PanelContainer
+var settings_backdrop: ColorRect
+var _settings_open: bool = false
+
 var modal_panel: PanelContainer
 var modal_title_label: Label
 var modal_subtitle_label: Label
@@ -285,6 +291,7 @@ func reset_controls() -> void:
 	set_interact_prompt("")
 	if tactical_map != null:
 		tactical_map.close_map()
+	toggle_settings_panel(false)
 	hide_modal()
 
 
@@ -403,36 +410,11 @@ func _build_ui() -> void:
 	hit_vignette.add_theme_stylebox_override("panel", v_style)
 	root.add_child(hit_vignette)
 
-	# Top-right Utility Buttons: MTN, GFX, SFX, RESET, LOBBY.
-	var tr := HBoxContainer.new()
-	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr.offset_left = -454
-	tr.offset_top = 16
-	tr.offset_right = -18
-	tr.offset_bottom = 54
-	tr.alignment = BoxContainer.ALIGNMENT_END
-	tr.add_theme_constant_override("separation", 8)
-	root.add_child(tr)
-
-	motion_button = _util_btn("MTN: FULL", 86)
-	motion_button.pressed.connect(func() -> void: motion_toggle_requested.emit())
-	tr.add_child(motion_button)
-
-	gfx_button = _util_btn("GFX: MED", 80)
-	gfx_button.pressed.connect(func() -> void: graphics_toggle_requested.emit())
-	tr.add_child(gfx_button)
-
-	audio_button = _util_btn("SFX: ON", 74)
-	audio_button.pressed.connect(func() -> void: audio_toggle_requested.emit())
-	tr.add_child(audio_button)
-
-	var reset_btn := _util_btn("RESET", 74)
-	reset_btn.pressed.connect(func() -> void: reset_requested.emit())
-	tr.add_child(reset_btn)
-
-	var lobby_btn := _util_btn("LOBBY", 78)
-	lobby_btn.pressed.connect(func() -> void: lobby_requested.emit())
-	tr.add_child(lobby_btn)
+	# Phase 1 Clean HUD: MTN/GFX/SFX/RESET/LOBBY are no longer raw debug buttons on the main
+	# combat HUD. A single top-right gear icon opens a compact Pause/Settings panel that
+	# holds all of them, keeping the battle view uncluttered for the player.
+	_build_settings_gear(root)
+	_build_settings_panel(root)
 
 	# Bottom-left TouchJoystick.
 	joystick = TouchJoystick.new()
@@ -635,6 +617,105 @@ func _build_ui() -> void:
 	ret_lobby.custom_minimum_size = Vector2(175, 44)
 	ret_lobby.pressed.connect(func() -> void: lobby_requested.emit())
 	mrow.add_child(ret_lobby)
+
+
+func _build_settings_gear(root: Control) -> void:
+	## Single clean top-right gear icon replacing the old row of exposed debug buttons.
+	gear_button = Button.new()
+	gear_button.name = "SettingsGearButton"
+	gear_button.text = "⚙"
+	gear_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	gear_button.offset_left = -58
+	gear_button.offset_top = 16
+	gear_button.offset_right = -18
+	gear_button.offset_bottom = 56
+	gear_button.focus_mode = Control.FOCUS_NONE
+	gear_button.add_theme_font_size_override("font_size", 22)
+	gear_button.add_theme_color_override("font_color", Color(0.96, 0.94, 0.86))
+	gear_button.add_theme_stylebox_override("normal", _round_style(Color(0.12, 0.16, 0.30, 0.88), Color(0.90, 0.74, 0.38), 20))
+	gear_button.add_theme_stylebox_override("hover", _round_style(Color(0.18, 0.24, 0.42, 0.95), Color(1.0, 0.90, 0.56), 20))
+	gear_button.pressed.connect(func() -> void: toggle_settings_panel())
+	root.add_child(gear_button)
+
+
+func _build_settings_panel(root: Control) -> void:
+	## Compact Pause/Settings panel opened from the gear icon: holds MTN/GFX/SFX/RESET/LOBBY
+	## so the main battle HUD itself stays clean of raw debug controls.
+	settings_backdrop = ColorRect.new()
+	settings_backdrop.name = "SettingsBackdrop"
+	settings_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_backdrop.color = Color(0.02, 0.02, 0.05, 0.56)
+	settings_backdrop.visible = false
+	settings_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	settings_backdrop.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+			toggle_settings_panel(false)
+		elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+			toggle_settings_panel(false)
+	)
+	root.add_child(settings_backdrop)
+
+	settings_panel = PanelContainer.new()
+	settings_panel.name = "SettingsPanel"
+	settings_panel.visible = false
+	settings_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	settings_panel.offset_left = -246
+	settings_panel.offset_top = 62
+	settings_panel.offset_right = -18
+	settings_panel.offset_bottom = 268
+	settings_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	settings_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.08, 0.18, 0.96), Color(0.90, 0.74, 0.36, 0.90), 14.0))
+	root.add_child(settings_panel)
+
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 8)
+	settings_panel.add_child(sv)
+
+	var title := Label.new()
+	title.text = "SETTINGS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_color_override("font_color", Color(0.96, 0.84, 0.50))
+	sv.add_child(title)
+
+	motion_button = _util_btn("MTN: FULL", 210)
+	motion_button.custom_minimum_size = Vector2(210, 34)
+	motion_button.pressed.connect(func() -> void: motion_toggle_requested.emit())
+	sv.add_child(motion_button)
+
+	gfx_button = _util_btn("GFX: MED", 210)
+	gfx_button.custom_minimum_size = Vector2(210, 34)
+	gfx_button.pressed.connect(func() -> void: graphics_toggle_requested.emit())
+	sv.add_child(gfx_button)
+
+	audio_button = _util_btn("SFX: ON", 210)
+	audio_button.custom_minimum_size = Vector2(210, 34)
+	audio_button.pressed.connect(func() -> void: audio_toggle_requested.emit())
+	sv.add_child(audio_button)
+
+	var reset_btn := _util_btn("RESET ARENA", 210)
+	reset_btn.custom_minimum_size = Vector2(210, 34)
+	reset_btn.pressed.connect(func() -> void:
+		toggle_settings_panel(false)
+		reset_requested.emit()
+	)
+	sv.add_child(reset_btn)
+
+	var lobby_btn := _util_btn("RETURN TO LOBBY", 210)
+	lobby_btn.custom_minimum_size = Vector2(210, 34)
+	lobby_btn.pressed.connect(func() -> void:
+		toggle_settings_panel(false)
+		lobby_requested.emit()
+	)
+	sv.add_child(lobby_btn)
+
+
+func toggle_settings_panel(force_open: Variant = null) -> void:
+	_settings_open = (force_open as bool) if force_open != null else not _settings_open
+	if settings_panel != null:
+		settings_panel.visible = _settings_open
+	if settings_backdrop != null:
+		settings_backdrop.visible = _settings_open
 
 
 func _util_btn(label_text: String, w: float) -> Button:

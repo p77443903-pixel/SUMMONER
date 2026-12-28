@@ -71,6 +71,18 @@ func get_player_spawn() -> Vector3:
 	return current_arena_data.get("player_spawn", Vector3(0.0, 0.35, 38.0)) as Vector3
 
 
+func get_arena_geometry() -> Node3D:
+	return _arena_geometry
+
+
+func set_mobs_frozen(frozen: bool) -> void:
+	## Phase 1 Summoning Ritual: pause realm mob AI (SentinelEnemy._physics_process) for the
+	## cinematic's duration so nothing can ambush the Champion mid-materialization.
+	for m: SentinelEnemy in active_mobs:
+		if is_instance_valid(m):
+			m.set_physics_process(not frozen)
+
+
 func load_arena(arena_id: String, target: Node3D, spawn_mobs: bool = true) -> void:
 	if not is_arena_unlocked(arena_id):
 		push_warning("Arena '%s' is reserved for a future sprint; falling back to heaven_kingdom." % arena_id)
@@ -206,6 +218,10 @@ func _apply_atmosphere(d: Dictionary) -> void:
 		env.fog_enabled = true
 		env.fog_light_color = d["fog_color"] as Color
 		env.fog_density = float(d["fog_density"])
+		# Phase 1 Realism Polish: per-realm Glow/Bloom intensity (base WorldEnvironment already
+		# runs ACES tonemapping + Glow; only the strength shifts per-realm atmosphere).
+		env.glow_enabled = true
+		env.glow_intensity = float(d.get("glow_intensity", 0.55))
 
 	if sun_light != null:
 		sun_light.light_color = d["sun_color"] as Color

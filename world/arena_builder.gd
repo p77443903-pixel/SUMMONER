@@ -14,8 +14,19 @@ static func build_arena(root: Node3D, data: Dictionary) -> void:
 	var radius: float = float(data["radius"])
 	var is_circle: bool = (data["shape"] as String) == "circle"
 
-	var m_floor := toon(data["floor_color"] as Color, data["floor_shadow"] as Color, Color.BLACK, 0.0, 0.04, 0.04, 0.34, Color(0.95, 0.95, 1.0))
-	var m_trim := toon(data["trim_color"] as Color, (data["trim_color"] as Color).darkened(0.38), data["trim_color"] as Color, 0.14, 0.24, 0.72, 0.055, (data["trim_color"] as Color).lightened(0.55))
+	# Phase 1 Realism Polish: floor & structural trim get procedural stone-tile grain, faint
+	# crack veins, and a subtle glowing realm-rune vein in the arena's own accent color --
+	# replacing the flat untextured "plastic" look while keeping the exact same toon lighting
+	# model (and the same positional args toon() always had, so nothing else regresses).
+	var rune_tint: Color = (data["accent_color"] as Color) * 0.9
+	var m_floor := toon_detailed(
+		data["floor_color"] as Color, data["floor_shadow"] as Color, Color.BLACK, 0.0, 0.04, 0.04, 0.34, Color(0.95, 0.95, 1.0),
+		0.30, 0.22, rune_tint, 0.55, 0.42
+	)
+	var m_trim := toon_detailed(
+		data["trim_color"] as Color, (data["trim_color"] as Color).darkened(0.38), data["trim_color"] as Color, 0.14, 0.24, 0.72, 0.055, (data["trim_color"] as Color).lightened(0.55),
+		0.18, 0.12, rune_tint, 0.0, 0.9
+	)
 	var m_acc := toon(data["accent_color"] as Color, (data["accent_color"] as Color).darkened(0.42), data["accent_color"] as Color, 1.05, 0.36, 0.95, 0.032, Color.WHITE)
 
 	# Solid 400x400 Arena Floor (Layer 1 = World).
@@ -112,6 +123,27 @@ static func build_physical_boundary(root: Node3D, radius: float, is_circle: bool
 # SHARED MATERIALS & GEOMETRY HELPERS
 # =========================================================================
 
+static var _shared_detail_noise: NoiseTexture2D
+
+
+static func _get_detail_noise() -> NoiseTexture2D:
+	## Single shared tileable PBR-style detail noise (stone grain / cracks / weathering) reused
+	## across every realm floor & pillar material -- avoids generating a NoiseTexture2D per
+	## material instance, which is the expensive part on Android (Godot 4 Mobile/Compatibility safe).
+	if _shared_detail_noise == null:
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.frequency = 0.045
+		noise.fractal_octaves = 3
+		var tex := NoiseTexture2D.new()
+		tex.seamless = true
+		tex.width = 256
+		tex.height = 256
+		tex.noise = noise
+		_shared_detail_noise = tex
+	return _shared_detail_noise
+
+
 static func toon(
 	albedo: Color,
 	shadow: Color,
@@ -132,6 +164,35 @@ static func toon(
 	m.set_shader_parameter("specular_strength", spec_strength)
 	m.set_shader_parameter("specular_size", spec_size)
 	m.set_shader_parameter("specular_color", spec_col)
+	return m
+
+
+static func toon_detailed(
+	albedo: Color,
+	shadow: Color,
+	emit: Color,
+	energy: float,
+	rim: float,
+	spec_strength: float = 0.14,
+	spec_size: float = 0.14,
+	spec_col: Color = Color(1.0, 0.98, 0.92),
+	detail_strength: float = 0.26,
+	crack_strength: float = 0.0,
+	rune_color: Color = Color.BLACK,
+	rune_strength: float = 0.0,
+	detail_scale: float = 0.65
+) -> ShaderMaterial:
+	## Phase 1 "realistic-game polish" ground/pillar material: identical cel lighting model as
+	## toon(), plus procedural NoiseTexture2D-driven surface grain, optional crack veins, and
+	## optional emissive realm-rune veins -- replacing flat plastic floors/pillars with readable
+	## stone-tile surface variation while staying inside the same mobile-safe toon shader.
+	var m := toon(albedo, shadow, emit, energy, rim, spec_strength, spec_size, spec_col)
+	m.set_shader_parameter("detail_noise", _get_detail_noise())
+	m.set_shader_parameter("detail_strength", detail_strength)
+	m.set_shader_parameter("detail_scale", detail_scale)
+	m.set_shader_parameter("crack_strength", crack_strength)
+	m.set_shader_parameter("emissive_rune_color", rune_color)
+	m.set_shader_parameter("emissive_rune_strength", rune_strength)
 	return m
 
 

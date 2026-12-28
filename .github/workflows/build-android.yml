@@ -51,13 +51,14 @@ jobs:
           "
           rm -rf /tmp/godot_ci
 
-      - name: Import project & run all Worlds Collide tests (S1 + S2 + v0.8.0 + v0.9.0 Realism)
+      - name: Import project & run all Worlds Collide tests (S1 + S2 + v0.8.0 + v0.9.0 Realism + Settings Persistence)
         run: |
           godot4 --headless --path . --import --quit
           godot4 --headless --path . -s res://tests/test_worlds_collide_s1.gd
           godot4 --headless --path . -s res://tests/test_worlds_collide_s2.gd
           godot4 --headless --path . -s res://tests/test_world_upgrade.gd
           godot4 --headless --path . -s res://tests/test_realism_feel.gd
+          godot4 --headless --path . -s res://tests/test_save_persistence.gd
 
       - name: Configure debug keystore & Godot editor settings
         env:

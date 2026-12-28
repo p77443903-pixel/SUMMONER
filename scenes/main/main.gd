@@ -48,11 +48,30 @@ func _ready() -> void:
 	inventory.name = "InventorySystem"
 	add_child(inventory)
 
+	_load_persisted_settings()
 	_apply_current_gfx()
 
 	_wire_signals()
 	_apply_preview(current_champion_id, current_arena_id)
 	_enter_lobby_mode()
+
+
+func _load_persisted_settings() -> void:
+	## Settings Persistence: restore GFX preset, audio mute/volumes, and Reduced Motion from
+	## `user://summoner_save.cfg` (via the SaveManager autoload) before anything else applies
+	## its own hardcoded defaults. A first-ever launch (no save file yet) is a no-op here --
+	## every getter below already returns today's existing default when nothing was saved.
+	if gfx_settings != null:
+		gfx_settings.current_preset = gfx_settings.preset_from_name(SaveManager.get_graphics_preset())
+	if audio != null:
+		audio.is_muted = SaveManager.get_audio_muted()
+		audio.set_volumes(
+			SaveManager.get_audio_master_volume(),
+			SaveManager.get_audio_sfx_volume(),
+			SaveManager.get_audio_ambient_volume(),
+		)
+	if camera_rig != null:
+		camera_rig.reduced_motion = SaveManager.get_reduced_motion()
 
 
 func _process(delta: float) -> void:
@@ -188,6 +207,10 @@ func enter_arena(champion_id: String, arena_id: String, play_intro: bool = false
 		audio.play_ambience(arena_id)
 	if gfx_settings != null:
 		hud.set_graphics_label(gfx_settings.get_preset_label())
+	if camera_rig != null:
+		# Settings Persistence: keep the HUD's MTN label in sync with the restored toggle the
+		# first time the HUD becomes visible, not just after the player taps it in-match.
+		hud.set_motion_label(camera_rig.reduced_motion)
 
 	if play_intro and ritual != null:
 		# Summoning Ritual plays on top of the already-fully-initialized match: HUD stays
@@ -509,6 +532,8 @@ func _wire_signals() -> void:
 			if audio != null:
 				audio.toggle_mute()
 				hud.set_audio_label(audio.get_button_label())
+				# Settings Persistence: save mute state immediately so it survives app restart.
+				SaveManager.save_audio(audio.is_muted, audio.master_volume, audio.sfx_volume, audio.ambient_volume)
 	)
 	hud.graphics_toggle_requested.connect(
 		func() -> void:
@@ -518,6 +543,8 @@ func _wire_signals() -> void:
 				var cam3d: Camera3D = camera_rig.camera if camera_rig != null else null
 				gfx_settings.cycle_preset(sun, env, cam3d, get_viewport())
 				hud.set_graphics_label(gfx_settings.get_preset_label())
+				# Settings Persistence: save the new GFX preset immediately.
+				SaveManager.save_graphics_preset(gfx_settings.preset_to_name(gfx_settings.current_preset))
 				if audio != null:
 					audio.play_sfx(&"ui_click", -6.0)
 	)
@@ -526,6 +553,8 @@ func _wire_signals() -> void:
 			if camera_rig != null:
 				camera_rig.reduced_motion = not camera_rig.reduced_motion
 				hud.set_motion_label(camera_rig.reduced_motion)
+				# Settings Persistence: save the Reduced Motion toggle immediately.
+				SaveManager.save_reduced_motion(camera_rig.reduced_motion)
 				if audio != null:
 					audio.play_sfx(&"ui_click", -6.0)
 	)

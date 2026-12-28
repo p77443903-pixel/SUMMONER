@@ -24,6 +24,28 @@ func get_preset_label() -> String:
 	return "GFX: MED"
 
 
+## Settings Persistence: stable String name for a preset, independent of enum ordering,
+## so SaveManager never has to store/compare raw enum ints across engine versions.
+func preset_to_name(preset: Preset) -> String:
+	match preset:
+		Preset.LOW:
+			return "LOW"
+		Preset.HIGH:
+			return "HIGH"
+		_:
+			return "MED"
+
+
+func preset_from_name(preset_name: String) -> Preset:
+	match preset_name:
+		"LOW":
+			return Preset.LOW
+		"HIGH":
+			return Preset.HIGH
+		_:
+			return Preset.MED
+
+
 func cycle_preset(sun: DirectionalLight3D, env: Environment, camera: Camera3D, viewport: Viewport) -> void:
 	match current_preset:
 		Preset.HIGH:

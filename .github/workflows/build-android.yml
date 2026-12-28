@@ -74,10 +74,30 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Export & verify Android debug APK
+      - name: Export, fix duplicate provider authority, align, sign & verify APK
         run: |
-          godot4 --headless --path . --export-debug "Android" builds/SUMMONER-milestone2-debug.apk
+          godot4 --headless --path . --export-debug "Android" builds/raw-debug.apk
+          python3 tools/fix_godot48_manifest.py builds/raw-debug.apk builds/patched-unsigned.apk com.summoner.game
+          "${ANDROID_HOME}/build-tools/36.1.0/zipalign" -f -p 4 builds/patched-unsigned.apk builds/SUMMONER-milestone2-debug.apk
+          "${ANDROID_HOME}/build-tools/36.1.0/apksigner" sign \
+            --ks "$HOME/.android/debug.keystore" \
+            --ks-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            builds/SUMMONER-milestone2-debug.apk
+          "${ANDROID_HOME}/build-tools/36.1.0/zipalign" -c -p 4 builds/SUMMONER-milestone2-debug.apk
           "${ANDROID_HOME}/build-tools/36.1.0/apksigner" verify --verbose builds/SUMMONER-milestone2-debug.apk
+          echo "=== VERIFYING PROVIDER AUTHORITIES ==="
+          manifest_tree=$("${ANDROID_HOME}/build-tools/36.1.0/aapt2" dump xmltree builds/SUMMONER-milestone2-debug.apk --file AndroidManifest.xml)
+          echo "$manifest_tree" | grep -A 3 "provider ("
+          fp_lines=$(echo "$manifest_tree" | grep -c 'authorities.*="com.summoner.game.fileprovider"')
+          st_lines=$(echo "$manifest_tree" | grep -c 'authorities.*="com.summoner.game.androidx-startup"')
+          test "$fp_lines" -eq 1
+          test "$st_lines" -eq 1
+          rm -f builds/raw-debug.apk builds/patched-unsigned.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

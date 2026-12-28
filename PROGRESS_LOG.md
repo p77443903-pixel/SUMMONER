@@ -23,6 +23,11 @@
 - Increased `TempleGate` door slab height (`5.1 → 5.75`) and blocker height (`5.2 → 5.9`) to seal cleanly against the temple lintel header with zero sky gap.
 - Deepened `PropMaterials.stone_temple()` warm sandstone tone so temple columns and pediment show richer sunlight contrast.
 
+### Android Install Package Error Fix (`v0.2.1-milestone2`)
+- **Root Cause Found**: Godot `4.8-stable` prebuilt Android exporter (`use_gradle_build=false`) rewrites **both** `<provider>` `android:authorities` entries in binary `AndroidManifest.xml` to `com.summoner.game.fileprovider`, duplicating the authority that should remain `com.summoner.game.androidx-startup` on `androidx.startup.InitializationProvider`. Android rejects APKs with duplicate provider authorities at install time.
+- **Fix Implemented**: Added `tools/fix_godot48_manifest.py` to surgically patch `InitializationProvider`'s AXML string pool entry back to `com.summoner.game.androidx-startup`, re-align with `zipalign -f -p 4`, and re-sign with `apksigner` (`v2` + `v3`). Integrated into `.github/workflows/build-android.yml` with strict `aapt2 dump xmltree` assertions.
+- **Verified**: `aapt2 dump xmltree` confirms distinct authorities (`com.summoner.game.fileprovider` & `com.summoner.game.androidx-startup`), `zipalign -c -p 4` passed, `apksigner verify` passed (`versionCode=3`, `versionName=0.2.1`, `minSdkVersion=24`, `targetSdkVersion=36`).
+
 ### Known Limitations & Pending Work
 - World props, characters, and enemies currently use procedural stylized geometry inside Godot rather than rigged Blender `.glb` exports (Milestone 3).
 - Audio/SFX, particle systems, and Boss encounter AI inside the unsealable Boss Sanctum are deferred to later milestones.

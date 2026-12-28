@@ -44,7 +44,7 @@ func has_reserved_slot(arena_id: String) -> bool:
 
 
 func get_player_spawn() -> Vector3:
-	return Vector3(0.0, 0.35, 11.5)
+	return current_arena_data.get("player_spawn", Vector3(0.0, 0.35, 19.5)) as Vector3
 
 
 func load_arena(arena_id: String, target: Node3D, spawn_mobs: bool = true) -> void:
@@ -114,6 +114,7 @@ func _apply_atmosphere(d: Dictionary) -> void:
 	if sun_light != null:
 		sun_light.light_color = d["sun_color"] as Color
 		sun_light.light_energy = float(d["sun_energy"])
+		sun_light.rotation_degrees = Vector3(float(d.get("sun_rot_x", -30.0)), float(d.get("sun_rot_y", -32.0)), 0.0)
 
 
 func _clear_mobs() -> void:

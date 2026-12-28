@@ -2,8 +2,8 @@
 
 An anime-inspired 3D Action RPG / PvPvE Arena game built with **Godot 4.8** and **GDScript**, targeting **Android** first.
 
-## Current Release — Sprint 2 (`v0.5.0-sprint2`)
-Builds on Sprint 1's **5-Champion × 5-Arena** battle architecture with **15 signature Champion abilities (S1, S2, ULT)**, radial cooldown HUD buttons, distinct 3D VFX & procedural SFX, camera anti-clipping raycast, and lobby polish.
+## Current Release — Arenas Upgrade (`v0.6.0-arenas`)
+Builds on Sprint 2 (5 Champions × 15 active abilities + radial cooldown HUD + camera raycast anti-clipping) with **5 handcrafted ~65×65 "Anime × BGMI" tactical 3D battlegrounds**, walkable ramps onto high-ground landmarks, waist-high cover, ambient particles, and glowing translucent **Playzone Boundary** walls.
 
 ### Playable Champions & Ability Kits (`data/champion_registry.gd` + `systems/ability_executor.gd`)
 | Champion | Class | Home Realm | HP | S1 | S2 | ULT |
@@ -46,7 +46,8 @@ Builds on Sprint 1's **5-Champion × 5-Arena** battle architecture with **15 sig
 godot4 --headless --path . --import --quit
 godot4 --headless --path . -s res://tests/test_worlds_collide_s1.gd
 godot4 --headless --path . -s res://tests/test_worlds_collide_s2.gd
+godot4 --headless --path . -s res://tests/test_arenas_upgrade.gd
 ```
 
 ## Installing on Android
-Download `SUMMONER-worlds-collide-s2-debug.apk` from the repository's **Releases** page (`v0.5.0-sprint2`). If you installed an earlier CI build, uninstall it first (CI generates a fresh debug keystore per run), enable *Install unknown apps*, and install directly.
+Download `SUMMONER-worlds-collide-arenas-debug.apk` from the repository's **Releases** page (`v0.6.0-arenas`). If you installed an earlier CI build, uninstall it first (CI generates a fresh debug keystore per run), enable *Install unknown apps*, and install directly.

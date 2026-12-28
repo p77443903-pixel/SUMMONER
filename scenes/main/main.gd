@@ -147,7 +147,9 @@ func _apply_preview(champion_id: String, arena_id: String) -> void:
 	current_matchup = ChampionRegistry.get_matchup_info(champion_id, arena_id)
 	fighter.configure_champion(champion_id, float(current_matchup["damage_multiplier"]))
 	arena_manager.load_arena(arena_id, fighter, false)
-	fighter.reset_fighter(Vector3(0.0, 0.35, 0.0))
+	fighter.reset_fighter(arena_manager.get_player_spawn())
+	if fighter.visual_root != null:
+		fighter.visual_root.rotation.y = PI
 	if camera_rig != null:
 		camera_rig.target = fighter
 		camera_rig.snap_to_target()

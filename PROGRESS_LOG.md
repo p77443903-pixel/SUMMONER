@@ -1,5 +1,21 @@
 # SUMMONER: Worlds Collide — Progress Log
 
+## 2026-12-28 — Session 6: Handcrafted "Anime × BGMI" ~65×65 Arenas Upgrade (`v0.6.0`)
+- Upgraded all **5 Dimensional Arenas** from basic flat circles into **~65×65 tactical battlegrounds** (`radius = 32.5`) with central high-stakes landmarks, 2+ elevated high-ground platforms/ramps, waist-high cover walls/crates, flanking lanes, dramatic per-realm sun angles/sky/fog, ambient floating particles, and glowing translucent **Playzone Boundary** energy walls.
+- Modularized arena geometry cleanly across:
+  - `data/arena_registry.gd` (`player_spawn`, `playzone_color`, `sun_rot_x`/`sun_rot_y`, 65m bounds)
+  - `world/arena_drifter.gd` (lightweight bob/drift/rotate animator for sky-islands, clouds, crystals, hitodama, lanterns)
+  - `world/arena_builder.gd` (shared Playzone energy wall, exact flush `static_ramp()` with `is_ramp` metadata, `waist_cover()`, `remove_child` cleanup before `queue_free()`)
+  - `world/arena_realms_a.gd` (**Heaven Kingdom**, **Dark Haunted World**, **Shadow Guild**)
+  - `world/arena_realms_b.gd` (**Military Forest**, **Ancient Temple**)
+- Fixed 3 real polish/physics items caught during testing & visual inspection:
+  - Removed old arena children with `remove_child()` before `queue_free()` so rapid lobby switches never mangle sibling names or leave stale colliders.
+  - Matched Sunfire Altar & Dragon Ring cylinder top/bottom radii to exact colliders so staircases connect flush with zero invisible step lip.
+  - Cleared the South perimeter pine canopy behind Military Forest spawn, deepened Heaven Kingdom marble contrast, framed Shadow Guild's full moon beneath the top HUD, and moved lobby preview spawns to `arena_manager.get_player_spawn()`.
+- Verified **`29/29`** arena tests (`test_arenas_upgrade.gd`: all 5 arena loads/returns, walkable staircase/ramp climbs onto Sunfire Altar `y=1.85` & Command Bunker `y=2.61`, solid wall block `z=4.74`, real bunker camera pull-in `1.54m < 6.20m`) + **`25/25`** Sprint 1 + **`47/47`** Sprint 2 (**`101/101` passing**) and visually inspected all 6 OpenGL 3 renders.
+
+---
+
 ## 2026-12-28 — Session 5: Sprint 2 — Full Champion Ability Kits, Camera Fix & Lobby Polish (`v0.5.0`)
 - Registered all **15 signature Champion abilities** (`S1`, `S2`, `ULT`) in `data/champion_registry.gd` (`Aurelius`, `Vesper`, `Kurogane`, `Vance`, `Renji`).
 - Built modular **`AbilityExecutor`** (`systems/ability_executor.gd`) executing all 15 abilities with GL-Compatibility 3D VFX, persistent traps/decoys/fog zones, camera shake, WeakRef tween cleanup (zero freed-lambda errors), and Affinity damage scaling.

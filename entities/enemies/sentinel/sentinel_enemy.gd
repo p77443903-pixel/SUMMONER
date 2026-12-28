@@ -45,12 +45,14 @@ signal damaged_at(world_pos: Vector3, damage: float)
 var current_state: AIState = AIState.IDLE
 var target: Node3D
 var anim_player: AnimationPlayer = null
+var mob_display_name: String = "SENTINEL"
 
 var _state_timer: float = 0.0
 var _knockback_velocity: Vector3 = Vector3.ZERO
 var _flash_timer: float = 0.0
 var _spawn_position: Vector3 = Vector3.ZERO
 var _last_anim_name: String = ""
+var _base_core_color: Color = Color(0.95, 0.22, 0.35, 1.0)
 var _toon_materials: Array[ShaderMaterial] = []
 var _core_material: ShaderMaterial = null
 
@@ -82,6 +84,21 @@ func _ready() -> void:
 		_play_anim("Idle", 0.0)
 
 	_set_state(AIState.IDLE)
+
+
+func apply_realm_theme(armor_col: Color, trim_col: Color, core_col: Color, display_name: String) -> void:
+	mob_display_name = display_name
+	_base_core_color = core_col
+	for i: int in range(_toon_materials.size()):
+		var mat: ShaderMaterial = _toon_materials[i]
+		if mat == _core_material:
+			mat.set_shader_parameter("albedo_color", core_col)
+			mat.set_shader_parameter("emission_color", core_col)
+			mat.set_shader_parameter("emission_energy", 1.55)
+		else:
+			var blended: Color = trim_col if i % 3 == 1 else armor_col
+			mat.set_shader_parameter("albedo_color", blended)
+			mat.set_shader_parameter("rim_color", core_col.lightened(0.35))
 
 
 func set_target(new_target: Node3D) -> void:
@@ -283,6 +300,10 @@ func _get_direction_to_target() -> Vector3:
 func _is_target_alive() -> bool:
 	if target == null or not is_instance_valid(target):
 		return false
+	if target is Fighter:
+		var fighter := target as Fighter
+		if fighter.health_component != null:
+			return not fighter.health_component.is_dead
 	if target is PlayerController:
 		var player := target as PlayerController
 		if player.health_component != null:

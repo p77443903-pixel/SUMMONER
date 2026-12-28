@@ -70,3 +70,23 @@ SUMMONER/
   - `MED` (default): Shadows on (`58m`), fog on, `far = 180m`, `scaling_3d_scale = 0.88`
   - `HIGH`: Shadows on (`85m`), fog on, `far = 260m`, `scaling_3d_scale = 1.0`
 - **World Safety**: 24-segment circular `StaticBody3D` boundary ring at `r = 51m` + automatic fall respawn when `player.y < -4.5m`.
+
+## 5. Sprint 1: SUMMONER: Worlds Collide Architecture (`v0.4.0`)
+The active entry point (`scenes/main/main.tscn` + `main.gd`) boots into the modular arena framework:
+- **Data Registries (`data/`)**:
+  - `champion_registry.gd` (`ChampionRegistry`) — specs for all 5 Champions + `get_matchup_info(champ_id, arena_id)`.
+  - `arena_registry.gd` (`ArenaRegistry`) — specs for all 5 Arenas + `RESERVED_ARENAS["hell_realm"]` placeholder for Sprint 4.
+- **Shared Fighter Base (`entities/fighters/`)**:
+  - `fighter.gd` (`Fighter`) — reusable controller for human players and future AI Rival Champions (movement, coyote/buffer jump, `DASH` burst + cooldown + evasion, melee/ranged attack execution, affinity damage scaling, hit-flash, HP/death).
+  - `player_fighter.gd` + `player_fighter.tscn` — thin input wrapper extending `Fighter`.
+  - `champion_visual_builder.gd` (`ChampionVisualBuilder`) — stylized low-poly cel-shaded silhouettes & signature weapons for all 5 Champions (includes pelvis connector for non-skirted fighters).
+  - `projectile.gd` (`FighterProjectile`) — fast energy/ballistic bullets for Vance.
+- **Arena Pipeline (`world/`)**:
+  - `arena_builder.gd` (`ArenaBuilder`) — procedural bounded ~52–54m arenas, cover props, emissive landmarks, ambient embers, and invisible boundary walls.
+  - `arena_manager.gd` (`ArenaManager`) — dynamic arena loading, sky/fog/sun lighting, 3 realm-themed `SentinelEnemy` spawns, `all_mobs_defeated` tracking, and Sprint 4 `hell_realm` registration hooks.
+- **UI (`ui/`)**:
+  - `summon_gate_lobby.gd` (`SummonGateLobby`) — dark anime glassmorphism start screen (`SUMMON GATE`), Champion/Arena cards, live Matchup Banner, `ENTER ARENA`.
+  - `battle_hud.gd` (`BattleHUD`) — mobile HUD (`ATK`, `DASH`, `JUMP`, space for 3 Sprint 2 skill buttons, `SFX`/`RESET`/`LOBBY`), `REALM CONQUERED` victory modal, `CHAMPION FALLEN` defeat modal.
+- **Godot 4.8 Android Export Fix**:
+  - `tools/fix_godot48_manifest.py` patches the duplicate `<provider>` `android:authorities` bug in Godot 4.8's prebuilt exporter (restoring `com.summoner.game.androidx-startup`), followed by `zipalign -f -p 4`, `apksigner sign`, and `aapt2` assertions in CI.
+

@@ -1,4 +1,18 @@
-# SUMMONER — Progress Log
+# SUMMONER: Worlds Collide — Progress Log
+
+## 2026-12-28 — Session 4: Sprint 1 Foundation — 5-Champion × 5-Arena Architecture (`v0.4.0`)
+- Refactored main game flow from solo shard/seal exploration into **SUMMONER: Worlds Collide** (3D Action RPG / PvPvE Arena foundation).
+- Created modular data registries:
+  - `data/champion_registry.gd` (`CHAMPIONS`): **Aurelius** (GOD, 140 HP), **Vesper** (GHOST, 95 HP), **Kurogane** (ASSASSIN, 100 HP), **Vance** (SOLDIER, 110 HP, ranged rifle), **Renji** (MARTIAL ARTIST, 120 HP).
+  - `data/arena_registry.gd` (`ARENAS`): **Heaven Kingdom**, **Dark Haunted World**, **Shadow Guild**, **Military Forest**, **Ancient Temple**, plus reserved Sprint 4 slot **`hell_realm`**.
+- Built shared future-proof **`Fighter`** base class (`entities/fighters/fighter.gd`), **`PlayerFighter`** input wrapper, **`FighterProjectile`** (Vance's Tactical Assault Rifle bullets + muzzle flash), and **`ChampionVisualBuilder`** (distinct low-poly anime cel-shaded silhouettes & signature weapons for all 5 Champions).
+- Built **`ArenaManager`** + **`ArenaBuilder`** generating all 5 compact `~54–56m` bounded arenas with unique lighting/fog/skyboxes, cover props, and realm-themed **`SentinelEnemy`** mobs (3 per arena).
+- Built dark anime glassmorphism **`SummonGateLobby`** (`SUMMONER: WORLDS COLLIDE`, 5 Champion cards, 5 Arena cards, live **`NATIVE AFFINITY (+10% Power)`** gold badge / **`CROSS-REALM CHALLENGE (+50% Bonus Rewards)`** cyan-purple badge, **`ENTER ARENA`**).
+- Built Sprint 1 **`BattleHUD`** (Champion Name/Class/HP/Affinity tag, `MOBS X/3`, `LOBBY`/`RESET`/`SFX`, virtual joystick, `ATK`/`DASH`/`JUMP` leaving arc space for 3 Sprint 2 skill buttons, and **`REALM CONQUERED`** victory modal).
+- Fixed issues caught during verification: removed invalid `Environment.fog_color` property, added solid pelvis/hip block for Vance & Kurogane, and balanced Heaven Kingdom marble platform contrast.
+- Verified **`25/25`** automated Sprint 1 tests (`res://tests/test_worlds_collide_s1.gd`) + visually inspected all **7** `1280×720` OpenGL 3 renders (Native Lobby, Cross-Realm Lobby, all 5 Champion × Arena pairings).
+
+---
 
 ## 2026-12-28 — Session 3: Milestone 3 — Blender 4.0.2 Asset Pipeline, Animations, VFX & Audio
 - Installed **Blender 4.0.2** (`+ python3-numpy`) in the cloud VM and created headless `bpy` generators under `tools/blender/` (protected with `tools/.gdignore` so Godot/Android/CI never need Blender).

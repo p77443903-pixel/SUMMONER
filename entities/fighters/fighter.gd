@@ -1,0 +1,488 @@
+class_name Fighter
+extends CharacterBody3D
+## Shared modular base controller for ALL Champions (Player and future AI Rival Champions in Sprint 3).
+## Handles movement, jump (coyote + buffer), DASH burst with cooldown, melee & ranged attacks, affinity scaling, and HP.
+
+signal state_changed(state_label: String)
+signal defeated()
+signal jumped()
+signal dashed()
+signal attack_started(attack_type: String)
+signal dash_cooldown_updated(remaining: float, total: float)
+signal hit_landed_on(world_pos: Vector3, damage: float)
+signal damaged_at(world_pos: Vector3, damage: float)
+
+@export var gravity: float = 28.0
+@export var jump_velocity: float = 11.4
+@export var coyote_time: float = 0.12
+@export var jump_buffer_time: float = 0.12
+@export var ground_acceleration: float = 36.0
+@export var ground_deceleration: float = 32.0
+@export var air_acceleration: float = 16.0
+@export var rotation_speed: float = 14.0
+@export var knockback_decay: float = 18.0
+
+@export var visual_root: Node3D
+@export var health_component: HealthComponent
+@export var hurtbox: Hurtbox
+@export var attack_hitbox: Hitbox
+@export var slash_arc: MeshInstance3D
+
+var champion_id: String = "aurelius"
+var champion_data: Dictionary = {}
+var affinity_damage_multiplier: float = 1.0
+var is_attacking: bool = false
+var is_dashing: bool = false
+var is_running: bool = false
+
+var _move_intent: Vector2 = Vector2.ZERO # Local/camera-relative normalized intent
+var _facing_yaw: float = 0.0
+var _walk_speed: float = 5.5
+var _dash_speed: float = 15.0
+var _dash_duration: float = 0.20
+var _dash_cooldown: float = 1.4
+var _attack_damage: float = 25.0
+var _attack_cooldown: float = 0.45
+var _attack_duration: float = 0.34
+var _attack_active_start: float = 0.06
+var _attack_active_end: float = 0.22
+var _attack_knockback: float = 7.0
+var _attack_type: String = "melee_cleave"
+var _projectile_speed: float = 34.0
+var _projectile_lifetime: float = 0.95
+var _slash_color: Color = Color(1.0, 0.84, 0.28, 0.88)
+
+var _coyote_timer: float = 0.0
+var _jump_buffer_timer: float = 0.0
+var _attack_timer: float = 0.0
+var _attack_cooldown_timer: float = 0.0
+var _dash_timer: float = 0.0
+var _dash_cooldown_timer: float = 0.0
+var _dash_dir: Vector3 = Vector3.FORWARD
+var _muzzle_flash_timer: float = 0.0
+var _knockback_velocity: Vector3 = Vector3.ZERO
+var _flash_timer: float = 0.0
+var _anim_time: float = 0.0
+var _last_state_label: String = "READY"
+var _combo_toggle: bool = false
+
+var _rig: Dictionary = {}
+var _toon_materials: Array[ShaderMaterial] = []
+var _slash_mat: StandardMaterial3D
+
+
+func _ready() -> void:
+	if attack_hitbox != null:
+		attack_hitbox.set_active(false)
+		attack_hitbox.hit_landed.connect(func(hb: Hurtbox) -> void: hit_landed_on.emit(hb.global_position, get_effective_damage()))
+
+	if hurtbox != null and health_component != null:
+		hurtbox.health_component = health_component
+		hurtbox.hit_received.connect(_on_hit_received)
+
+	if health_component != null:
+		health_component.died.connect(_on_died)
+
+	if slash_arc != null:
+		_slash_mat = StandardMaterial3D.new()
+		_slash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_slash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_slash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		slash_arc.material_override = _slash_mat
+		slash_arc.visible = false
+
+
+func configure_champion(champ_id: String, damage_mult: float = 1.0) -> void:
+	champion_id = champ_id
+	champion_data = ChampionRegistry.get_champion(champ_id)
+	affinity_damage_multiplier = damage_mult
+
+	_walk_speed = float(champion_data["walk_speed"])
+	_dash_speed = float(champion_data["dash_speed"])
+	_dash_duration = float(champion_data["dash_duration"])
+	_dash_cooldown = float(champion_data["dash_cooldown"])
+	_attack_damage = float(champion_data["attack_damage"])
+	_attack_cooldown = float(champion_data["attack_cooldown"])
+	_attack_duration = float(champion_data["attack_duration"])
+	_attack_active_start = float(champion_data["attack_active_start"])
+	_attack_active_end = float(champion_data["attack_active_end"])
+	_attack_knockback = float(champion_data["attack_knockback"])
+	_attack_type = champion_data["attack_type"] as String
+	_slash_color = champion_data["slash_color"] as Color
+	if champion_data.has("projectile_speed"):
+		_projectile_speed = float(champion_data["projectile_speed"])
+	if champion_data.has("projectile_lifetime"):
+		_projectile_lifetime = float(champion_data["projectile_lifetime"])
+
+	if health_component != null:
+		health_component.max_health = float(champion_data["max_hp"])
+		health_component.reset_health()
+
+	if attack_hitbox != null:
+		attack_hitbox.damage = get_effective_damage()
+		attack_hitbox.knockback_force = _attack_knockback
+		var col_shape := attack_hitbox.get_node_or_null("AttackShape") as CollisionShape3D
+		if col_shape != null and col_shape.shape is BoxShape3D:
+			(col_shape.shape as BoxShape3D).size = champion_data["hitbox_size"] as Vector3
+		attack_hitbox.position = Vector3(0.0, 1.05, float(champion_data["hitbox_offset_z"]))
+
+	if slash_arc != null and _slash_mat != null:
+		_slash_mat.albedo_color = _slash_color
+		var sr: float = float(champion_data["slash_radius"])
+		if sr > 0.0:
+			var tm := TorusMesh.new()
+			tm.inner_radius = sr * 0.65
+			tm.outer_radius = sr
+			tm.rings = 18
+			tm.ring_segments = 6
+			slash_arc.mesh = tm
+
+	if visual_root != null:
+		var holder := visual_root.get_node_or_null("ChampionModel") as Node3D
+		if holder == null:
+			holder = Node3D.new()
+			holder.name = "ChampionModel"
+			visual_root.add_child(holder)
+		_rig = ChampionVisualBuilder.build(holder, champion_data)
+		_toon_materials = _rig["materials"] as Array[ShaderMaterial]
+
+
+func get_effective_damage() -> float:
+	return _attack_damage * affinity_damage_multiplier
+
+
+func get_dash_cooldown_remaining() -> float:
+	return _dash_cooldown_timer
+
+
+func trigger_jump() -> void:
+	if health_component != null and health_component.is_dead:
+		return
+	_jump_buffer_timer = jump_buffer_time
+
+
+func trigger_dash(world_dir_override: Vector3 = Vector3.ZERO) -> bool:
+	if health_component != null and health_component.is_dead:
+		return false
+	if is_dashing or _dash_cooldown_timer > 0.0:
+		return false
+
+	var dir: Vector3 = world_dir_override
+	if dir.length_squared() < 0.01:
+		dir = _get_world_move_direction()
+	if dir.length_squared() < 0.01:
+		dir = _get_visual_forward()
+	dir.y = 0.0
+	_dash_dir = dir.normalized()
+
+	is_dashing = true
+	_dash_timer = _dash_duration
+	_dash_cooldown_timer = _dash_cooldown
+	if visual_root != null:
+		visual_root.rotation.y = atan2(_dash_dir.x, _dash_dir.z)
+	dashed.emit()
+	dash_cooldown_updated.emit(_dash_cooldown_timer, _dash_cooldown)
+	return true
+
+
+func trigger_attack() -> bool:
+	if health_component != null and health_component.is_dead:
+		return false
+	if is_attacking or _attack_cooldown_timer > 0.0:
+		return false
+
+	is_attacking = true
+	_attack_timer = 0.0
+	_attack_cooldown_timer = _attack_cooldown
+	_combo_toggle = not _combo_toggle
+
+	if _attack_type == "ranged_rifle":
+		_fire_rifle_projectile()
+	else:
+		if attack_hitbox != null:
+			attack_hitbox.damage = get_effective_damage()
+		var fwd: Vector3 = _get_visual_forward()
+		velocity.x += fwd.x * 2.8
+		velocity.z += fwd.z * 2.8
+
+	attack_started.emit(_attack_type)
+	return true
+
+
+func reset_fighter(spawn_pos: Vector3) -> void:
+	global_position = spawn_pos
+	velocity = Vector3.ZERO
+	_knockback_velocity = Vector3.ZERO
+	_move_intent = Vector2.ZERO
+	_coyote_timer = 0.0
+	_jump_buffer_timer = 0.0
+	_attack_timer = 0.0
+	_attack_cooldown_timer = 0.0
+	_dash_timer = 0.0
+	_dash_cooldown_timer = 0.0
+	_muzzle_flash_timer = 0.0
+	_flash_timer = 0.0
+	is_attacking = false
+	is_dashing = false
+	is_running = false
+
+	if attack_hitbox != null:
+		attack_hitbox.set_active(false)
+	if slash_arc != null:
+		slash_arc.visible = false
+	if visual_root != null:
+		visual_root.rotation = Vector3.ZERO
+		visual_root.position = Vector3.ZERO
+		visual_root.scale = Vector3.ONE
+	if hurtbox != null:
+		hurtbox.set_deferred("monitoring", true)
+		hurtbox.set_deferred("monitorable", true)
+	if health_component != null:
+		health_component.reset_health()
+
+	_update_flash_shader(0.0)
+	dash_cooldown_updated.emit(0.0, _dash_cooldown)
+	_emit_state_if_changed("READY")
+
+
+func _physics_process(delta: float) -> void:
+	_update_timers(delta)
+	_update_flash(delta)
+
+	if health_component != null and health_component.is_dead:
+		_apply_gravity(delta)
+		velocity.x = move_toward(velocity.x, 0.0, ground_deceleration * delta)
+		velocity.z = move_toward(velocity.z, 0.0, ground_deceleration * delta)
+		move_and_slide()
+		if visual_root != null:
+			visual_root.rotation.x = lerpf(visual_root.rotation.x, -PI * 0.45, delta * 6.0)
+		return
+
+	_update_attack_state(delta)
+	_update_movement(delta)
+	_apply_gravity(delta)
+	_process_jump()
+
+	velocity.x += _knockback_velocity.x * delta * 8.0
+	velocity.z += _knockback_velocity.z * delta * 8.0
+	_knockback_velocity = _knockback_velocity.move_toward(Vector3.ZERO, knockback_decay * delta)
+
+	move_and_slide()
+	_update_procedural_animation(delta)
+	_update_state_label()
+
+
+func _update_timers(delta: float) -> void:
+	if is_on_floor():
+		_coyote_timer = coyote_time
+	else:
+		_coyote_timer = maxf(0.0, _coyote_timer - delta)
+
+	if _jump_buffer_timer > 0.0:
+		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
+	if _attack_cooldown_timer > 0.0:
+		_attack_cooldown_timer = maxf(0.0, _attack_cooldown_timer - delta)
+
+	if _dash_cooldown_timer > 0.0:
+		_dash_cooldown_timer = maxf(0.0, _dash_cooldown_timer - delta)
+		dash_cooldown_updated.emit(_dash_cooldown_timer, _dash_cooldown)
+
+	if _muzzle_flash_timer > 0.0:
+		_muzzle_flash_timer = maxf(0.0, _muzzle_flash_timer - delta)
+		var mf: Node3D = _rig.get("muzzle_flash") as Node3D
+		if mf != null:
+			mf.visible = _muzzle_flash_timer > 0.0
+
+
+func _update_attack_state(delta: float) -> void:
+	if not is_attacking:
+		return
+
+	_attack_timer += delta
+	if _attack_type != "ranged_rifle":
+		var in_active: bool = _attack_timer >= _attack_active_start and _attack_timer <= _attack_active_end
+		if attack_hitbox != null:
+			attack_hitbox.set_active(in_active)
+		if slash_arc != null and float(champion_data.get("slash_radius", 0.0)) > 0.0:
+			slash_arc.visible = in_active
+			var t: float = clampf((_attack_timer - _attack_active_start) / maxf(0.01, _attack_active_end - _attack_active_start), 0.0, 1.0)
+			var dir_mult: float = -1.0 if _combo_toggle else 1.0
+			slash_arc.rotation.y = lerpf(-1.2 * dir_mult, 1.2 * dir_mult, t)
+			slash_arc.scale = Vector3.ONE * lerpf(0.86, 1.15, sin(t * PI))
+
+	if _attack_timer >= _attack_duration:
+		is_attacking = false
+		if attack_hitbox != null:
+			attack_hitbox.set_active(false)
+		if slash_arc != null:
+			slash_arc.visible = false
+
+
+func _update_movement(delta: float) -> void:
+	if is_dashing:
+		_dash_timer -= delta
+		velocity.x = _dash_dir.x * _dash_speed
+		velocity.z = _dash_dir.z * _dash_speed
+		if _dash_timer <= 0.0:
+			is_dashing = false
+		return
+
+	var move_dir: Vector3 = _get_world_move_direction()
+	is_running = move_dir.length_squared() > 0.01
+	var speed: float = _walk_speed * (0.55 if is_attacking and _attack_type != "ranged_rifle" else 1.0)
+	var accel: float = (ground_acceleration if is_running else ground_deceleration) if is_on_floor() else air_acceleration
+	velocity.x = move_toward(velocity.x, move_dir.x * speed, accel * delta)
+	velocity.z = move_toward(velocity.z, move_dir.z * speed, accel * delta)
+
+	if move_dir.length_squared() > 0.01 and visual_root != null and not is_attacking:
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, atan2(move_dir.x, move_dir.z), minf(1.0, rotation_speed * delta))
+
+
+func _get_world_move_direction() -> Vector3:
+	if _move_intent.length_squared() < 0.0001:
+		return Vector3.ZERO
+	var yaw_basis := Basis(Vector3.UP, _facing_yaw)
+	var forward: Vector3 = -(yaw_basis * Vector3.FORWARD)
+	var right: Vector3 = yaw_basis * Vector3.RIGHT
+	var world_dir: Vector3 = (right * _move_intent.x) + (forward * _move_intent.y)
+	world_dir.y = 0.0
+	return world_dir.normalized() if world_dir.length_squared() > 0.0001 else Vector3.ZERO
+
+
+func _fire_rifle_projectile() -> void:
+	var muzzle_node: Node3D = _rig.get("muzzle_node") as Node3D
+	var origin: Vector3 = muzzle_node.global_position if muzzle_node != null else global_position + Vector3(0.0, 1.1, 0.0)
+	var dir: Vector3 = _get_visual_forward()
+	var proj := FighterProjectile.new()
+	get_parent().add_child(proj)
+	proj.launch(origin, dir, get_effective_damage(), _projectile_speed, _attack_knockback, _projectile_lifetime, _slash_color)
+	proj.hit_target.connect(func(p: Vector3, d: float) -> void: hit_landed_on.emit(p, d))
+	_muzzle_flash_timer = 0.07
+	var mf: Node3D = _rig.get("muzzle_flash") as Node3D
+	if mf != null:
+		mf.visible = true
+
+
+func _apply_gravity(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	elif velocity.y < 0.0:
+		velocity.y = -0.1
+
+
+func _process_jump() -> void:
+	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
+		velocity.y = jump_velocity
+		_jump_buffer_timer = 0.0
+		_coyote_timer = 0.0
+		if visual_root != null:
+			visual_root.scale = Vector3(0.88, 1.16, 0.88)
+		jumped.emit()
+
+
+func _update_procedural_animation(delta: float) -> void:
+	if visual_root == null or _rig.is_empty():
+		return
+	visual_root.scale = visual_root.scale.lerp(Vector3.ONE, minf(1.0, delta * 12.0))
+
+	var l_arm: Node3D = _rig["left_arm"] as Node3D
+	var r_arm: Node3D = _rig["right_arm"] as Node3D
+	var l_leg: Node3D = _rig["left_leg"] as Node3D
+	var r_leg: Node3D = _rig["right_leg"] as Node3D
+	var scarf: Node3D = _rig["scarf"] as Node3D
+
+	var horiz: float = Vector2(velocity.x, velocity.z).length()
+	var moving: bool = horiz > 0.35
+	_anim_time += delta * (13.0 if is_dashing else (10.5 if moving else 2.6))
+
+	if moving and is_on_floor():
+		var s: float = sin(_anim_time)
+		visual_root.position.y = absf(cos(_anim_time)) * 0.06
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, 0.24 if is_dashing else 0.10, delta * 12.0)
+		l_leg.rotation.x = s * 0.58
+		r_leg.rotation.x = -s * 0.58
+		l_arm.rotation.x = -s * 0.44
+		scarf.rotation.x = 0.42 + sin(_anim_time * 1.4) * 0.14
+	else:
+		visual_root.position.y = lerpf(visual_root.position.y, sin(_anim_time) * 0.03, delta * 8.0)
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, 0.26 if is_dashing else 0.0, delta * 12.0)
+		l_leg.rotation.x = lerpf(l_leg.rotation.x, 0.0, delta * 12.0)
+		r_leg.rotation.x = lerpf(r_leg.rotation.x, 0.0, delta * 12.0)
+		l_arm.rotation.x = lerpf(l_arm.rotation.x, 0.0, delta * 12.0)
+		scarf.rotation.x = 0.18 + sin(_anim_time * 1.4) * 0.08
+
+	if is_attacking:
+		var t: float = clampf(_attack_timer / maxf(0.01, _attack_duration), 0.0, 1.0)
+		if _attack_type == "ranged_rifle":
+			r_arm.rotation = Vector3(-0.22 - (1.0 - t) * 0.18, 0.0, 0.0)
+		elif _attack_type == "twin_slash":
+			var swing_y: float = lerpf(-1.0, 1.1, t) * (-1.0 if _combo_toggle else 1.0)
+			r_arm.rotation = Vector3(-0.35, swing_y, -0.4)
+			l_arm.rotation = Vector3(-0.35, -swing_y, 0.4)
+		else:
+			var swing_y: float = lerpf(-1.25, 1.35, t) * (-1.0 if _combo_toggle else 1.0)
+			r_arm.rotation = Vector3(-0.38, swing_y, -0.48)
+	else:
+		r_arm.rotation.x = lerpf(r_arm.rotation.x, sin(_anim_time) * (0.35 if moving else 0.04), delta * 12.0)
+		r_arm.rotation.y = lerpf(r_arm.rotation.y, 0.0, delta * 12.0)
+		r_arm.rotation.z = lerpf(r_arm.rotation.z, 0.0, delta * 12.0)
+
+
+func _get_visual_forward() -> Vector3:
+	if visual_root != null:
+		return (visual_root.global_transform.basis * Vector3.BACK).normalized()
+	return Vector3.BACK
+
+
+func _on_hit_received(dmg: float, knockback: Vector3, _source_position: Vector3) -> void:
+	if is_dashing:
+		return # Brief dash evasion!
+	_knockback_velocity = knockback * 1.1
+	_flash_timer = 0.16
+	damaged_at.emit(global_position + Vector3(0.0, 1.1, 0.0), dmg)
+
+
+func _on_died() -> void:
+	is_attacking = false
+	is_dashing = false
+	if attack_hitbox != null:
+		attack_hitbox.set_active(false)
+	if slash_arc != null:
+		slash_arc.visible = false
+	if hurtbox != null:
+		hurtbox.set_deferred("monitoring", false)
+		hurtbox.set_deferred("monitorable", false)
+	_emit_state_if_changed("DEFEATED")
+	defeated.emit()
+
+
+func _update_flash(delta: float) -> void:
+	if _flash_timer > 0.0:
+		_flash_timer = maxf(0.0, _flash_timer - delta)
+		_update_flash_shader(clampf(_flash_timer / 0.16, 0.0, 1.0))
+	else:
+		_update_flash_shader(0.0)
+
+
+func _update_flash_shader(amount: float) -> void:
+	for mat: ShaderMaterial in _toon_materials:
+		mat.set_shader_parameter("flash_amount", amount)
+
+
+func _update_state_label() -> void:
+	var label: String = "READY"
+	if is_dashing:
+		label = "DASH"
+	elif is_attacking:
+		label = "FIRE" if _attack_type == "ranged_rifle" else "ATTACK"
+	elif not is_on_floor():
+		label = "AIRBORNE"
+	elif is_running:
+		label = "MOVING"
+	_emit_state_if_changed(label)
+
+
+func _emit_state_if_changed(label: String) -> void:
+	if label != _last_state_label:
+		_last_state_label = label
+		state_changed.emit(label)

@@ -1,319 +1,234 @@
 extends Node3D
-## Entry scene controller integrating IslandWorld, rigged characters, EnemySpawner, AudioManager, VFXManager, interactions, minimap, and mobile HUD.
+## Root coordinator for "SUMMONER: Worlds Collide" (Sprint 1: 5 Champions x 5 Arenas).
 
-const FALL_RESPAWN_Y := -4.5
-const ENEMY_HUD_RANGE := 26.0
-
-@onready var world: IslandWorld = $IslandWorld
-@onready var player: PlayerController = $Player
-@onready var primary_enemy: SentinelEnemy = $SentinelEnemy
-@onready var enemy_spawner: EnemySpawner = $EnemySpawner
+@onready var arena_manager: ArenaManager = $ArenaManager
+@onready var fighter: PlayerFighter = $PlayerFighter
 @onready var camera_rig: ThirdPersonCamera = $ThirdPersonCamera
-@onready var hud: GameHUD = $HUD
-@onready var tracker: ExplorationTracker = $ExplorationTracker
-@onready var gfx: GraphicsSettings = $GraphicsSettings
+@onready var lobby: SummonGateLobby = $SummonGateLobby
+@onready var hud: BattleHUD = $BattleHUD
 @onready var audio: AudioManager = $AudioManager
 @onready var vfx: VFXManager = $VFXManager
 
-var active_interactable: Interactable = null
-var _ui_refresh_timer: float = 0.0
+var in_match: bool = false
+var current_champion_id: String = "aurelius"
+var current_arena_id: String = "heaven_kingdom"
+var current_matchup: Dictionary = {}
+
+var _lobby_orbit_angle: float = 0.0
 var _dust_timer: float = 0.0
-var _tracked_enemy: SentinelEnemy = null
 
 
 func _ready() -> void:
-	if world != null:
-		world.build_world()
-	_wire_references()
-	if enemy_spawner != null and world != null:
-		enemy_spawner.spawn_points = world.enemy_spawn_points
-		enemy_spawner.spawn_enemies(player, primary_enemy)
-		_wire_enemy_feedback()
-	reset_world()
-	if gfx != null:
-		var env: Environment = world.world_environment.environment if world != null and world.world_environment != null else null
-		var cam: Camera3D = camera_rig.camera if camera_rig != null else null
-		var sun: DirectionalLight3D = world.sun_light if world != null else null
-		gfx.apply_preset(GraphicsSettings.Preset.MED, sun, env, cam, get_viewport())
-	if hud != null and audio != null:
-		hud.set_audio_label(audio.get_button_label())
+	_wire_signals()
+	_apply_preview(current_champion_id, current_arena_id)
+	_enter_lobby_mode()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"reset_arena"):
-		reset_world()
-	elif event.is_action_pressed(&"interact"):
-		try_interact()
+func _process(delta: float) -> void:
+	if not in_match and camera_rig != null:
+		_lobby_orbit_angle += delta * 0.22
+		camera_rig.yaw = _lobby_orbit_angle
+		camera_rig.pitch = deg_to_rad(-16.0)
+		camera_rig._apply_rotation()
 
 
 func _physics_process(delta: float) -> void:
-	if player == null:
+	if not in_match or fighter == null:
 		return
 
 	if camera_rig != null:
-		player.camera_yaw = camera_rig.yaw
+		fighter.camera_yaw = camera_rig.yaw
 
-	if player.global_position.y < FALL_RESPAWN_Y:
-		respawn_player_safe()
-
-	if tracker != null:
-		tracker.update_player_position(player.global_position)
-
-	# Footstep dust puffs while sprinting on ground.
-	if player.is_running and player.is_on_floor() and vfx != null:
+	if fighter.is_dashing and vfx != null:
 		_dust_timer += delta
-		if _dust_timer >= 0.24:
+		if _dust_timer >= 0.06:
 			_dust_timer = 0.0
-			vfx.spawn_dust_puff(player.global_position + Vector3(0.0, 0.08, 0.0))
+			vfx.spawn_dust_puff(fighter.global_position + Vector3(0.0, 0.25, 0.0))
 	else:
-		_dust_timer = 0.16
+		_dust_timer = 0.06
 
-	_update_nearest_interactable()
-	_update_enemy_hud()
+	if hud != null and arena_manager != null:
+		var alive: int = arena_manager.get_living_mob_count()
+		var total: int = arena_manager.active_mobs.size()
+		hud.update_mobs_remaining(alive, total)
 
-	_ui_refresh_timer += delta
-	if _ui_refresh_timer >= 0.08:
-		_ui_refresh_timer = 0.0
-		if hud != null and tracker != null:
-			hud.update_location_info(tracker.current_region, player.global_position)
-			hud.update_minimap(
-				player.global_position,
-				camera_rig.yaw if camera_rig != null else 0.0,
-				world.region_markers if world != null else [],
-				world.get_interactable_map_points() if world != null else [],
-				enemy_spawner.get_living_enemy_positions() if enemy_spawner != null else PackedVector2Array()
-			)
-
-
-func try_interact() -> bool:
-	if active_interactable == null or not is_instance_valid(active_interactable):
-		return false
-	var target: Interactable = active_interactable
-	var pos: Vector3 = target.global_position
-	var ok: bool = target.interact(player, tracker)
-	if ok:
-		if target is TreasureChest:
-			if audio != null:
-				audio.play_sfx(&"chest_open")
-			if vfx != null:
-				vfx.spawn_seal_burst(pos + Vector3(0.0, 0.8, 0.0))
-		elif target is HealthPickup:
-			if audio != null:
-				audio.play_sfx(&"pickup_orb")
-			if vfx != null:
-				vfx.spawn_heal_burst(player.global_position + Vector3(0.0, 0.9, 0.0))
-		elif target is CollectibleItem:
-			var item := target as CollectibleItem
-			if audio != null:
-				audio.play_sfx(&"seal_collect" if item.item_type == CollectibleItem.ItemType.ANCIENT_SEAL else &"pickup_orb")
-			if vfx != null:
-				vfx.spawn_seal_burst(pos + Vector3(0.0, 0.9, 0.0))
-		elif target is TempleGate:
-			if audio != null:
-				audio.play_sfx(&"gate_unseal", -1.5)
-			if vfx != null:
-				vfx.spawn_seal_burst(pos + Vector3(0.0, 2.2, 0.0))
-	_update_nearest_interactable()
-	return ok
-
-
-func respawn_player_safe() -> void:
-	if player == null:
-		return
-	var spawn_pos: Vector3 = tracker.last_safe_spawn if tracker != null else world.player_spawn_position
-	var was_dead: bool = player.health_component != null and player.health_component.is_dead
-	player.global_position = spawn_pos + Vector3(0.0, 0.5, 0.0)
-	player.velocity = Vector3.ZERO
-	if was_dead:
-		player.reset_player(spawn_pos + Vector3(0.0, 0.5, 0.0))
-	if camera_rig != null:
-		camera_rig.snap_to_target()
-	if hud != null:
-		hud.hide_result()
-		hud.show_toast("RESPAWNED AT %s" % (tracker.current_region if tracker != null else "FOREST"))
-
-
-func reset_world() -> void:
-	var spawn_pos: Vector3 = world.player_spawn_position if world != null else Vector3(0.0, 0.6, 34.0)
-	if player != null:
-		player.reset_player(spawn_pos)
-	if world != null:
-		world.reset_interactables()
-	if tracker != null:
-		tracker.reset_tracker(spawn_pos)
-	if enemy_spawner != null:
-		enemy_spawner.reset_all(player)
-	if camera_rig != null:
-		camera_rig.target = player
-		camera_rig.reset_camera()
-	if hud != null:
-		hud.reset_controls()
-		if player != null and player.health_component != null:
-			hud.update_player_health(player.health_component.current_health, player.health_component.max_health)
-		hud.set_enemy_panel_visible(false)
-		hud.update_location_info(tracker.current_region if tracker != null else "ANCIENT FOREST", spawn_pos)
-		hud.show_toast("EXPLORE THE ISLAND — FIND 3 ANCIENT SEALS")
-
-
-func reset_arena() -> void:
-	reset_world()
-
-
-func _update_nearest_interactable() -> void:
-	active_interactable = null
-	if player == null or world == null:
-		if hud != null:
-			hud.set_interact_prompt("")
-		return
-
-	var best_dist: float = INF
-	for item: Interactable in world.interactables:
-		if not is_instance_valid(item):
-			continue
-		if not item.can_interact(player, tracker):
-			continue
-		var d: float = player.global_position.distance_to(item.global_position)
-		if d <= item.interact_radius and d < best_dist:
-			best_dist = d
-			active_interactable = item
-
-	if hud != null:
-		if active_interactable != null:
-			hud.set_interact_prompt(active_interactable.get_prompt(tracker))
+		var nearest: SentinelEnemy = arena_manager.get_nearest_living_mob(fighter.global_position)
+		if nearest != null:
+			hud.set_enemy_panel_visible(true)
+			var cur: float = nearest.health_component.current_health if nearest.health_component != null else 0.0
+			var mx: float = nearest.health_component.max_health if nearest.health_component != null else 120.0
+			hud.update_enemy_hud(nearest.mob_display_name, cur, mx, nearest.get_state_name())
 		else:
-			hud.set_interact_prompt("")
+			hud.set_enemy_panel_visible(false)
 
 
-func _update_enemy_hud() -> void:
-	if enemy_spawner == null or player == null or hud == null:
-		return
-	var nearest: SentinelEnemy = enemy_spawner.get_nearest_living_enemy(player.global_position, ENEMY_HUD_RANGE)
-	_tracked_enemy = nearest
-	if nearest == null:
-		hud.set_enemy_panel_visible(false)
-		return
-	hud.set_enemy_panel_visible(true)
-	if nearest.health_component != null:
-		hud.update_enemy_health(nearest.health_component.current_health, nearest.health_component.max_health)
-	hud.update_enemy_state(nearest.get_state_name())
+func _unhandled_input(event: InputEvent) -> void:
+	if in_match and event.is_action_pressed(&"reset_arena"):
+		reset_match()
 
 
-func _cycle_graphics() -> void:
-	if gfx == null:
-		return
-	var env: Environment = world.world_environment.environment if world != null and world.world_environment != null else null
-	var cam: Camera3D = camera_rig.camera if camera_rig != null else null
-	var sun: DirectionalLight3D = world.sun_light if world != null else null
-	gfx.cycle_preset(sun, env, cam, get_viewport())
+func enter_arena(champion_id: String, arena_id: String) -> void:
+	current_champion_id = champion_id
+	current_arena_id = arena_id
+	current_matchup = ChampionRegistry.get_matchup_info(champion_id, arena_id)
+	in_match = true
 
+	var dmg_mult: float = float(current_matchup["damage_multiplier"])
+	fighter.configure_champion(champion_id, dmg_mult)
+	arena_manager.load_arena(arena_id, fighter, true)
+	_wire_mob_feedback()
 
-func _toggle_audio() -> void:
-	if audio == null:
-		return
-	audio.toggle_mute()
-	if hud != null:
+	fighter.reset_fighter(arena_manager.get_player_spawn())
+	if fighter.visual_root != null:
+		fighter.visual_root.rotation.y = PI # Face -Z toward realm mobs!
+	if camera_rig != null:
+		camera_rig.target = fighter
+		camera_rig.reset_camera()
+
+	lobby.hide_lobby()
+	hud.visible = true
+	hud.reset_controls()
+	hud.configure_champion_hud(ChampionRegistry.get_champion(champion_id), current_matchup)
+	if fighter.health_component != null:
+		hud.update_player_hp(fighter.health_component.current_health, fighter.health_component.max_health)
+	hud.update_mobs_remaining(arena_manager.get_living_mob_count(), arena_manager.active_mobs.size())
+	if audio != null:
 		hud.set_audio_label(audio.get_button_label())
+		audio.play_sfx(&"discovery_chime", -4.5)
 
 
-func _wire_enemy_feedback() -> void:
-	if enemy_spawner == null:
+func reset_match() -> void:
+	if not in_match:
 		return
-	for e: SentinelEnemy in enemy_spawner.enemies:
-		if not is_instance_valid(e):
+	var dmg_mult: float = float(current_matchup["damage_multiplier"])
+	fighter.configure_champion(current_champion_id, dmg_mult)
+	fighter.reset_fighter(arena_manager.get_player_spawn())
+	if fighter.visual_root != null:
+		fighter.visual_root.rotation.y = PI
+	arena_manager.reset_mobs(fighter)
+	if camera_rig != null:
+		camera_rig.reset_camera()
+	hud.reset_controls()
+	if fighter.health_component != null:
+		hud.update_player_hp(fighter.health_component.current_health, fighter.health_component.max_health)
+
+
+func return_to_lobby() -> void:
+	_enter_lobby_mode()
+	_apply_preview(current_champion_id, current_arena_id)
+
+
+func _enter_lobby_mode() -> void:
+	in_match = false
+	hud.visible = false
+	hud.hide_modal()
+	lobby.show_lobby()
+	_lobby_orbit_angle = 0.25
+
+
+func _apply_preview(champion_id: String, arena_id: String) -> void:
+	current_champion_id = champion_id
+	current_arena_id = arena_id
+	current_matchup = ChampionRegistry.get_matchup_info(champion_id, arena_id)
+	fighter.configure_champion(champion_id, float(current_matchup["damage_multiplier"]))
+	arena_manager.load_arena(arena_id, fighter, false)
+	fighter.reset_fighter(Vector3(0.0, 0.35, 0.0))
+	if camera_rig != null:
+		camera_rig.target = fighter
+		camera_rig.snap_to_target()
+
+
+func _wire_mob_feedback() -> void:
+	for mob: SentinelEnemy in arena_manager.active_mobs:
+		if not is_instance_valid(mob):
 			continue
-		e.telegraph_started.connect(
+		mob.telegraph_started.connect(
 			func() -> void:
 				if audio != null:
-					audio.play_sfx(&"enemy_telegraph", -5.0)
+					audio.play_sfx(&"enemy_telegraph", -5.5)
 		)
-		e.damaged_at.connect(
+		mob.damaged_at.connect(
 			func(pos: Vector3, dmg: float) -> void:
 				if vfx != null:
-					vfx.spawn_hit_sparks(pos, Color(0.52, 0.94, 1.0))
+					var col: Color = fighter.champion_data.get("slash_color", Color(1.0, 0.88, 0.32)) as Color
+					vfx.spawn_hit_sparks(pos, col)
 					vfx.spawn_damage_number(pos, dmg, false)
 				if audio != null:
-					audio.play_sfx(&"hit_impact", -2.0, randf_range(0.94, 1.08))
+					audio.play_sfx(&"hit_impact", -2.5, randf_range(0.94, 1.08))
 		)
 
 
-func _wire_references() -> void:
-	if camera_rig != null:
-		camera_rig.target = player
+func _wire_signals() -> void:
+	lobby.selection_changed.connect(
+		func(cid: String, aid: String) -> void:
+			if not in_match:
+				_apply_preview(cid, aid)
+	)
+	lobby.enter_arena_requested.connect(enter_arena)
 
-	if player != null:
-		if player.health_component != null:
-			player.health_component.health_changed.connect(
-				func(cur: float, max_hp: float) -> void:
-					if hud != null:
-						hud.update_player_health(cur, max_hp)
-			)
-		player.state_changed.connect(
-			func(state_name: String) -> void:
-				if hud != null:
-					hud.update_player_state(state_name)
-		)
-		player.jumped.connect(
-			func() -> void:
-				if audio != null:
-					audio.play_sfx(&"jump", -6.0)
-				if vfx != null:
-					vfx.spawn_dust_puff(player.global_position + Vector3(0.0, 0.08, 0.0))
-		)
-		player.attack_started.connect(
-			func() -> void:
-				if audio != null:
-					audio.play_sfx(&"sword_swing", -4.0, randf_range(0.94, 1.08))
-		)
-		player.damaged_at.connect(
-			func(pos: Vector3, dmg: float) -> void:
-				if vfx != null:
-					vfx.spawn_hit_sparks(pos, Color(1.0, 0.36, 0.36))
-					vfx.spawn_damage_number(pos, dmg, true)
-				if audio != null:
-					audio.play_sfx(&"hit_impact", -2.5, 0.82)
-		)
-		player.defeated.connect(
-			func() -> void:
-				if hud != null:
-					hud.show_result("SUMMONER DEFEATED")
-		)
+	arena_manager.all_mobs_defeated.connect(
+		func() -> void:
+			if not in_match:
+				return
+			if audio != null:
+				audio.play_sfx(&"seal_collect", -2.0)
+			if vfx != null:
+				vfx.spawn_seal_burst(fighter.global_position + Vector3(0.0, 1.2, 0.0))
+			var is_native: bool = bool(current_matchup.get("is_native", false))
+			var aname: String = arena_manager.current_arena_data.get("name", "Arena") as String
+			hud.show_victory(is_native, aname)
+	)
 
-	if tracker != null:
-		tracker.stats_changed.connect(
-			func(areas: int, total: int, seals: int, req: int, shards: int, _chests: int) -> void:
-				if hud != null:
-					hud.update_exploration_stats(areas, total, seals, req, shards)
-		)
-		tracker.location_discovered.connect(
-			func(_loc_name: String) -> void:
-				if audio != null:
-					audio.play_sfx(&"discovery_chime", -4.0)
-		)
-		tracker.notification_posted.connect(
-			func(msg: String) -> void:
-				if hud != null:
-					hud.show_toast(msg)
-		)
-		tracker.seal_count_changed.connect(
-			func(seals: int) -> void:
-				if world != null and world.temple_gate != null:
-					world.temple_gate.update_seal_indicators(seals)
-		)
+	fighter.health_component.health_changed.connect(
+		func(cur: float, mx: float) -> void:
+			hud.update_player_hp(cur, mx)
+	)
+	fighter.dash_cooldown_updated.connect(
+		func(rem: float, tot: float) -> void:
+			hud.update_dash_cooldown(rem, tot)
+	)
+	fighter.jumped.connect(
+		func() -> void:
+			if audio != null:
+				audio.play_sfx(&"jump", -6.0)
+			if vfx != null:
+				vfx.spawn_dust_puff(fighter.global_position + Vector3(0.0, 0.08, 0.0))
+	)
+	fighter.dashed.connect(
+		func() -> void:
+			if audio != null:
+				audio.play_sfx(&"sword_swing", -5.0, 1.32)
+			if vfx != null:
+				vfx.spawn_seal_burst(fighter.global_position + Vector3(0.0, 0.9, 0.0))
+	)
+	fighter.attack_started.connect(
+		func(atk_type: String) -> void:
+			if audio != null:
+				audio.play_sfx(&"sword_swing", -4.0, 1.55 if atk_type == "ranged_rifle" else randf_range(0.95, 1.12))
+	)
+	fighter.damaged_at.connect(
+		func(pos: Vector3, dmg: float) -> void:
+			if vfx != null:
+				vfx.spawn_hit_sparks(pos, Color(1.0, 0.34, 0.36))
+				vfx.spawn_damage_number(pos, dmg, true)
+			if audio != null:
+				audio.play_sfx(&"hit_impact", -2.5, 0.82)
+	)
+	fighter.defeated.connect(
+		func() -> void:
+			if in_match:
+				hud.show_defeat()
+	)
 
-	if gfx != null:
-		gfx.preset_changed.connect(
-			func(label: String) -> void:
-				if hud != null:
-					hud.set_graphics_label(label)
-		)
-
-	if hud != null:
-		hud.move_input_changed.connect(func(v: Vector2) -> void: if player != null: player.set_virtual_move(v))
-		hud.run_toggled.connect(func(on: bool) -> void: if player != null: player.set_run_toggled(on))
-		hud.jump_requested.connect(func() -> void: if player != null: player.trigger_jump())
-		hud.attack_requested.connect(func() -> void: if player != null: player.trigger_attack())
-		hud.interact_requested.connect(try_interact)
-		hud.respawn_requested.connect(respawn_player_safe)
-		hud.reset_requested.connect(reset_world)
-		hud.graphics_cycle_requested.connect(_cycle_graphics)
-		hud.audio_toggle_requested.connect(_toggle_audio)
+	hud.move_input_changed.connect(func(v: Vector2) -> void: fighter.set_virtual_move(v))
+	hud.attack_requested.connect(func() -> void: if in_match: fighter.trigger_attack())
+	hud.dash_requested.connect(func() -> void: if in_match: fighter.trigger_dash())
+	hud.jump_requested.connect(func() -> void: if in_match: fighter.trigger_jump())
+	hud.reset_requested.connect(reset_match)
+	hud.lobby_requested.connect(return_to_lobby)
+	hud.audio_toggle_requested.connect(
+		func() -> void:
+			if audio != null:
+				audio.toggle_mute()
+				hud.set_audio_label(audio.get_button_label())
+	)

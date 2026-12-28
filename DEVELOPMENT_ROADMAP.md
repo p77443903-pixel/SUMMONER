@@ -1,27 +1,25 @@
-# SUMMONER — Development Roadmap
+# SUMMONER: Worlds Collide — Development Roadmap
 
-## Milestone 1 — Playable 3D Prototype Core (Completed)
-- [x] Godot 4.8 project structure, cel/toon shader, third-person character, camera, walk/run/jump, melee combat, `HealthComponent`, `SentinelEnemy` AI, mobile HUD, `34/34` headless tests, Android debug APK (`v0.1.0-milestone1`).
+## Sprint 1 — 5-Champion × 5-Arena Battle Foundation (Completed — `v0.4.0`)
+- [x] Modular `CHAMPIONS` (Aurelius, Vesper, Kurogane, Vance, Renji) & `ARENAS` (Heaven Kingdom, Dark Haunted World, Shadow Guild, Military Forest, Ancient Temple) registries
+- [x] Reserved `hell_realm` 6th sub-dimension slot/hook inside `ArenaRegistry` & `ArenaManager`
+- [x] Shared `Fighter` base class (ready for Sprint 3 AI Rival Champions), `PlayerFighter`, `FighterProjectile`, and distinct 3D silhouettes/weapons for all 5 Champions
+- [x] Dark anime glassmorphism **SUMMON GATE** lobby with live 3D background preview and **Native Affinity (+10% Power)** / **Cross-Realm Challenge (+50% Bonus Rewards)** banner
+- [x] Mobile `BattleHUD` (`ATK`, `DASH` + cooldown, `JUMP`, space reserved for 3 Sprint 2 skills, `LOBBY`, `RESET`, `SFX: ON/OFF`)
+- [x] 3 realm-themed enemy mobs per arena using telegraphed red-ring AI FSM + **`REALM CONQUERED`** victory modal
+- [x] Verified `25/25` automated tests, 7 OpenGL renders, and manifest-fixed Android debug APK
 
-## Milestone 2 — 3D World Exploration Upgrade (Completed)
-- [x] Continuous procedural 5-region fantasy island (`IslandTerrain` + `IslandWorld`), props library, wooden bridge, Demon Shrine, climbable mountain vista, Ancient Temple with locked `TempleGate`, chests/seals/health orbs, minimap, discovery toasts, Android optimization, `36/36` tests, manifest authority fix (`v0.2.1-milestone2`).
+## Sprint 2 — Active Skills & Ultimates (Next)
+- [ ] Populate the 3 reserved right-side skill slots (Skill 1, Skill 2, Ultimate) per Champion
+- [ ] Distinct signature VFX/audio/cooldowns for Aurelius, Vesper, Kurogane, Vance, and Renji
 
-## Milestone 3 — Asset Pipeline, Animations, VFX & Audio (Completed)
-- [x] Installed **Blender 4.0.2** headless pipeline (`tools/blender/` + `.gdignore` keeping source `.blend` files out of Godot/CI imports)
-- [x] Authored & exported rigged **`summoner.glb`** (157 KB, 38 meshes, `Idle`/`Walk`/`Run`/`Jump`/`Attack`) and **`sentinel.glb`** (91 KB, 24 meshes, `Idle`/`Chase`/`Telegraph`/`Attack`/`Stagger`/`Death`)
-- [x] Built `RigToonApplier` converting imported glTF materials to PI-normalized `toon_cel.gdshader` with hit-flash and Sentinel Core glow telegraph
-- [x] Replaced primitive meshes in `player.tscn` and `sentinel_enemy.tscn` with skeletal `AnimationPlayer`-driven rigs
-- [x] Synthesized 9 lightweight procedural WAV SFX streams (260 KB total) + pooled `AudioManager` + functional **`SFX: ON/OFF`** HUD toggle
-- [x] Added `VFXManager` (`CPUParticles3D` hit sparks, heal/seal bursts, sprint dust puffs, Demon Shrine rising crimson embers, floating `Label3D` damage numbers)
-- [x] Verified `36/36` Milestone 2 regressions + `25/25` Milestone 3 tests (`61/61` total) + close-up OpenGL visual renders
+## Sprint 3 — AI Rival Champions & Shrinking Zone
+- [ ] AI Rival Champions reusing the shared `Fighter` controller (PvPvE skirmishes!)
+- [ ] Dynamic shrinking dimensional safe zone ring + elimination feed
 
-## Milestone 4 — Combat Depth & Core Summoning System (Next)
-- [ ] 3-hit melee combo chain with input buffering & dodge roll with i-frames
-- [ ] Target lock-on toggle for mobile camera ergonomics
-- [ ] Spirit energy / mana resource & reusable `SummonBase` companion AI
-- [ ] First playable Spirit Summon & mobile quick-command wheel
+## Sprint 4 — Hell Realm Sub-Dimension
+- [ ] Activate the reserved `hell_realm` slot with lava/obsidian arena layout & hazards
 
-## Milestone 5 — Boss Encounter, Save System & Release
-- [ ] Multi-phase Boss encounter inside the unsealed Ancient Temple **Boss Sanctum**
-- [ ] Persistent save/load (`ConfigFile` / JSON) for exploration, seals, chests, audio & graphics settings
-- [ ] Hardware profiling on target Android devices & signed Play Store AAB release pipeline
+## Sprint 5 — Demon Lord & Release Polish
+- [ ] Multi-phase **Demon Lord** boss encounter inside Hell Realm
+- [ ] Persistent save/progression system (unlocked rewards, gold), Android hardware profiling & Play Store AAB release

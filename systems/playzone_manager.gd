@@ -6,28 +6,31 @@ extends Node3D
 
 signal zone_updated(current_radius: float, target_radius: float, phase: int, is_shrinking: bool, grace_remaining: float)
 signal zone_damage_tick(damage: float)
+signal zone_event_banner(text: String, color: Color)
 
-const PHASE_RADII: Array[float] = [104.0, 74.0, 48.0, 28.0, 14.0]
-const PHASE_SHRINK_TIMES: Array[float] = [26.0, 22.0, 18.0, 14.0, 10.0]
-const PHASE_HOLD_TIMES: Array[float] = [12.0, 10.0, 8.0, 8.0, 6.0]
-const PHASE_DAMAGES: Array[float] = [4.0, 6.0, 9.0, 13.0, 18.0]
+const PHASE_RADII: Array[float] = [190.0, 140.0, 96.0, 58.0, 28.0]
+const PHASE_SHRINK_TIMES: Array[float] = [30.0, 26.0, 22.0, 18.0, 12.0]
+const PHASE_HOLD_TIMES: Array[float] = [14.0, 12.0, 10.0, 8.0, 6.0]
+const PHASE_DAMAGES: Array[float] = [4.0, 7.0, 10.0, 14.0, 20.0]
 
-@export var initial_radius: float = 104.0
-@export var grace_period_seconds: float = 10.0
+@export var initial_radius: float = 190.0
+@export var grace_period_seconds: float = 12.0
 @export var damage_interval: float = 1.0
 
 var target_node: Node3D = null
 var active: bool = false
-var current_radius: float = 104.0
-var target_radius: float = 74.0
+var current_radius: float = 190.0
+var target_radius: float = 140.0
 var current_phase: int = 0
 var is_shrinking: bool = false
-var grace_remaining: float = 10.0
+var grace_remaining: float = 12.0
 
 var _phase_timer: float = 0.0
-var _shrink_start_radius: float = 104.0
+var _shrink_start_radius: float = 190.0
 var _damage_acc: float = 0.0
 var _anim_time: float = 0.0
+var _was_outside: bool = false
+var _banner_cooldown: float = 0.0
 
 var _fx_root: Node3D
 var _outer_wall: MeshInstance3D
@@ -42,17 +45,19 @@ func _ready() -> void:
 	set_visuals_visible(false)
 
 
-func start_zone(tracked_target: Node3D, start_r: float = 104.0) -> void:
+func start_zone(tracked_target: Node3D, start_r: float = 190.0) -> void:
 	target_node = tracked_target
 	initial_radius = start_r
 	current_radius = start_r
 	current_phase = 0
-	target_radius = PHASE_RADII[1] if PHASE_RADII.size() > 1 else 20.0
+	target_radius = PHASE_RADII[1] if PHASE_RADII.size() > 1 else 28.0
 	_shrink_start_radius = start_r
 	is_shrinking = false
 	grace_remaining = grace_period_seconds
 	_phase_timer = grace_period_seconds
 	_damage_acc = 0.0
+	_was_outside = false
+	_banner_cooldown = 0.0
 	active = true
 	set_visuals_visible(true)
 	_sync_visuals()
@@ -62,6 +67,7 @@ func start_zone(tracked_target: Node3D, start_r: float = 104.0) -> void:
 func stop_zone() -> void:
 	active = false
 	target_node = null
+	_was_outside = false
 	set_visuals_visible(false)
 
 
@@ -94,6 +100,8 @@ func _process(delta: float) -> void:
 	if not active:
 		return
 	_anim_time += delta
+	if _banner_cooldown > 0.0:
+		_banner_cooldown = maxf(0.0, _banner_cooldown - delta)
 
 	# Phase timing & smooth radius shrinking.
 	if grace_remaining > 0.0:
@@ -103,6 +111,7 @@ func _process(delta: float) -> void:
 			is_shrinking = true
 			_shrink_start_radius = current_radius
 			_phase_timer = 0.0
+			zone_event_banner.emit("PLAYZONE SHRINKING", Color(0.32, 0.90, 1.0))
 	elif is_shrinking:
 		var shrink_dur: float = PHASE_SHRINK_TIMES[clampi(current_phase, 0, PHASE_SHRINK_TIMES.size() - 1)]
 		_phase_timer += delta
@@ -113,6 +122,8 @@ func _process(delta: float) -> void:
 			current_phase = mini(current_phase + 1, PHASE_RADII.size() - 1)
 			_phase_timer = PHASE_HOLD_TIMES[current_phase]
 			target_radius = PHASE_RADII[mini(current_phase + 1, PHASE_RADII.size() - 1)]
+			if current_phase >= PHASE_RADII.size() - 2:
+				zone_event_banner.emit("REALM ENERGY COLLAPSING", Color(1.0, 0.34, 0.38))
 	else:
 		if current_phase < PHASE_RADII.size() - 1:
 			_phase_timer = maxf(0.0, _phase_timer - delta)
@@ -120,6 +131,10 @@ func _process(delta: float) -> void:
 				is_shrinking = true
 				_shrink_start_radius = current_radius
 				_phase_timer = 0.0
+				if current_phase >= PHASE_RADII.size() - 2:
+					zone_event_banner.emit("REALM ENERGY COLLAPSING", Color(1.0, 0.34, 0.38))
+				else:
+					zone_event_banner.emit("PLAYZONE SHRINKING", Color(0.32, 0.90, 1.0))
 
 	# Animated electrical shimmer on cyan-blue outer wall.
 	if _outer_mat != null:
@@ -130,8 +145,13 @@ func _process(delta: float) -> void:
 	zone_updated.emit(current_radius, target_radius, current_phase + 1, is_shrinking, grace_remaining)
 
 	# Authoritative periodic damage outside zone (only after grace period!).
-	if grace_remaining <= 0.0 and target_node != null and is_instance_valid(target_node):
-		if is_position_outside(target_node.global_position):
+	if target_node != null and is_instance_valid(target_node):
+		var outside: bool = is_position_outside(target_node.global_position)
+		if outside and not _was_outside and _banner_cooldown <= 0.0:
+			_banner_cooldown = 4.0
+			zone_event_banner.emit("RETURN TO THE SAFE ZONE", Color(1.0, 0.38, 0.28))
+		_was_outside = outside
+		if grace_remaining <= 0.0 and outside:
 			_damage_acc += delta
 			if _damage_acc >= damage_interval:
 				_damage_acc = 0.0

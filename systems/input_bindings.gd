@@ -24,6 +24,7 @@ func ensure_actions() -> void:
 	_add_key_action(&"skill_1", [KEY_1, KEY_U])
 	_add_key_action(&"skill_2", [KEY_2, KEY_I])
 	_add_key_action(&"skill_ult", [KEY_3, KEY_O])
+	_add_key_action(&"toggle_map", [KEY_M])
 
 
 func _add_key_action(action_name: StringName, keycodes: Array[int]) -> void:

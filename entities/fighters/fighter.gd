@@ -33,6 +33,7 @@ signal counter_triggered(source_position: Vector3)
 var champion_id: String = "aurelius"
 var champion_data: Dictionary = {}
 var affinity_damage_multiplier: float = 1.0
+var bonus_weapon_damage: float = 0.0
 var is_attacking: bool = false
 var is_dashing: bool = false
 var is_running: bool = false
@@ -174,7 +175,7 @@ func configure_champion(champ_id: String, damage_mult: float = 1.0) -> void:
 
 
 func get_effective_damage() -> float:
-	return _attack_damage * affinity_damage_multiplier
+	return (_attack_damage + bonus_weapon_damage) * affinity_damage_multiplier
 
 
 func get_dash_cooldown_remaining() -> float:

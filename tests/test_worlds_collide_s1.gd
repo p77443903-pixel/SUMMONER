@@ -55,8 +55,8 @@ func _run() -> void:
 		_assert(
 			is_equal_approx(fighter.health_component.max_health, float(expected_hp[cid]))
 			and am.current_arena_id == aid
-			and am.get_living_mob_count() == 3,
-			"Loaded %s (HP %.0f) in %s with 3 realm mobs" % [cid, fighter.health_component.max_health, aid]
+			and am.get_living_mob_count() == 9,
+			"Loaded %s (HP %.0f) in %s with 9 realm mobs (8 + Boss)" % [cid, fighter.health_component.max_health, aid]
 		)
 
 	# 4. Verify Native Affinity +10% damage math on Aurelius in Heaven Kingdom (base 30 -> 33).
@@ -94,7 +94,7 @@ func _run() -> void:
 	_assert(fighter.global_position.distance_to(dash_start) > 2.2, "DASH produces crisp burst movement")
 	fighter.set_virtual_move(Vector2.ZERO)
 
-	# 7. Verify defeating all 3 mobs displays 'REALM CONQUERED' (NOT 'Booyah')!
+	# 7. Verify defeating all mobs displays 'REALM CONQUERED' (NOT 'Booyah')!
 	for m: SentinelEnemy in am.active_mobs:
 		m.health_component.take_damage(999.0)
 	await _wait(4)
@@ -104,7 +104,7 @@ func _run() -> void:
 	# 8. Verify RESET and RETURN TO LOBBY buttons/flows!
 	main.call("reset_match")
 	await _wait(4)
-	_assert(not hud.modal_panel.visible and am.get_living_mob_count() == 3, "reset_match hides modal and respawns all 3 mobs")
+	_assert(not hud.modal_panel.visible and am.get_living_mob_count() == 9, "reset_match hides modal and respawns all 9 mobs")
 	main.call("return_to_lobby")
 	await _wait(4)
 	_assert(lobby.visible and not hud.visible, "return_to_lobby returns cleanly to SUMMON GATE")

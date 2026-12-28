@@ -18,7 +18,7 @@ static func build_arena(root: Node3D, data: Dictionary) -> void:
 	var m_trim := toon(data["trim_color"] as Color, (data["trim_color"] as Color).darkened(0.35), data["trim_color"] as Color, 0.14, 0.18)
 	var m_acc := toon(data["accent_color"] as Color, (data["accent_color"] as Color).darkened(0.42), data["accent_color"] as Color, 1.05, 0.32)
 
-	# Solid 220x220 Arena Floor (Layer 1 = World).
+	# Solid 400x400 Arena Floor (Layer 1 = World).
 	var floor_body := StaticBody3D.new()
 	floor_body.name = "ArenaFloor"
 	floor_body.collision_layer = 1
@@ -32,7 +32,7 @@ static func build_arena(root: Node3D, data: Dictionary) -> void:
 		cm.top_radius = radius
 		cm.bottom_radius = radius * 0.90
 		cm.height = 3.0
-		cm.radial_segments = 56
+		cm.radial_segments = 64
 		f_mesh.mesh = cm
 		var cs := CylinderShape3D.new()
 		cs.radius = radius
@@ -51,15 +51,16 @@ static func build_arena(root: Node3D, data: Dictionary) -> void:
 	floor_body.add_child(f_mesh)
 	floor_body.add_child(f_col)
 
-	# Macro tactical sightline rings (hot-drop 30m, mid-ring 60m, outer 90m).
+	# Macro tactical sightline rings (hot-drop 26m, mid-ring 64m, compound ring 118m, outer 162m).
 	torus(root, Vector3(0.0, 0.05, 0.0), 26.0, 0.34, m_acc)
-	torus(root, Vector3(0.0, 0.04, 0.0), 58.0, 0.30, m_trim)
-	torus(root, Vector3(0.0, 0.04, 0.0), 88.0, 0.28, m_trim)
+	torus(root, Vector3(0.0, 0.04, 0.0), 64.0, 0.32, m_trim)
+	torus(root, Vector3(0.0, 0.04, 0.0), 118.0, 0.36, m_trim)
+	torus(root, Vector3(0.0, 0.04, 0.0), 162.0, 0.32, m_trim)
 
 	# Physical outer boundary wall (visual shrinking Playzone is handled authoritatively by PlayzoneManager).
 	build_physical_boundary(root, radius - 0.8, is_circle)
 
-	# Build each handcrafted 220x220 realm.
+	# Build each handcrafted 400x400 realm.
 	match aid:
 		"heaven_kingdom":
 			ArenaRealmsA.build_heaven_kingdom(root, radius, m_floor, m_trim, m_acc)
@@ -265,14 +266,92 @@ static func build_waterfall(parent: Node3D, pos: Vector3, width: float, height: 
 	add_particles(parent, pos + Vector3(0.0, 0.8, 0.0), Vector3(width * 0.5, 0.5, 1.5), col.lightened(0.35), 14, Vector3.UP, Vector3(0.0, 0.8, 0.0), 0.6, 1.6, 2.2, 0.55)
 
 
-static func spawn_loot_chest(parent: Node3D, pos: Vector3, accent_col: Color) -> ArenaLootChest:
+static func spawn_loot_chest(parent: Node3D, pos: Vector3, accent_col: Color, c_type: String = "supply_crate", seed_val: int = 0) -> ArenaLootChest:
 	var chest := ArenaLootChest.new()
 	chest.name = "LootChest"
 	chest.set_meta("is_loot_chest", true)
 	chest.position = pos
 	parent.add_child(chest)
-	chest.setup(accent_col)
+	chest.setup(accent_col, c_type, seed_val)
 	return chest
+
+
+static func spawn_trap(parent: Node3D, pos: Vector3, kind: String, col: Color, dmg: float = 22.0) -> ArenaTrap:
+	var trap := ArenaTrap.new()
+	trap.name = "ArenaTrap_" + kind
+	trap.set_meta("is_trap", true)
+	trap.position = pos
+	parent.add_child(trap)
+	trap.setup(kind, col, dmg)
+	return trap
+
+
+static func spawn_wildlife(parent: Node3D, kind: String, body_col: Color, acc_col: Color, center: Vector3, radius: float, phase: float) -> ArenaWildlife:
+	var w := ArenaWildlife.new()
+	w.name = "Wildlife_" + kind
+	parent.add_child(w)
+	w.setup(kind, body_col, acc_col, center, radius, phase)
+	return w
+
+
+static func build_enterable_house(parent: Node3D, pos: Vector3, sz: Vector3, yaw: float, wall_mat: Material, roof_mat: Material, trim_mat: Material) -> Node3D:
+	## Enterable low-poly building/warehouse with wide front & back doorways, solid walls, and roof.
+	var grp := Node3D.new()
+	grp.name = "EnterableBuilding"
+	grp.set_meta("is_building", true)
+	grp.position = pos
+	grp.rotation.y = yaw
+	parent.add_child(grp)
+	var hw: float = sz.x * 0.5
+	var hd: float = sz.z * 0.5
+	var t: float = 0.7
+	var door_w: float = minf(4.6, sz.x * 0.34)
+	var seg_w: float = maxf(1.2, (sz.x - door_w) * 0.5)
+	# Solid side walls.
+	static_box(grp, Vector3(-hw, sz.y * 0.5, 0.0), Vector3(t, sz.y, sz.z), wall_mat)
+	static_box(grp, Vector3(hw, sz.y * 0.5, 0.0), Vector3(t, sz.y, sz.z), wall_mat)
+	# Front & back walls split around wide doorway.
+	for sz_sign: float in [-1.0, 1.0]:
+		static_box(grp, Vector3(-(door_w + seg_w) * 0.5, sz.y * 0.5, sz_sign * hd), Vector3(seg_w, sz.y, t), wall_mat)
+		static_box(grp, Vector3((door_w + seg_w) * 0.5, sz.y * 0.5, sz_sign * hd), Vector3(seg_w, sz.y, t), wall_mat)
+		box(grp, Vector3(0.0, sz.y - 0.55, sz_sign * hd), Vector3(door_w + 0.4, 1.1, t + 0.15), trim_mat)
+	# Raised interior floor slab & roof overhang.
+	box(grp, Vector3(0.0, 0.10, 0.0), Vector3(sz.x, 0.20, sz.z), wall_mat)
+	static_box(grp, Vector3(0.0, sz.y + 0.4, 0.0), Vector3(sz.x + 1.8, 0.8, sz.z + 1.8), roof_mat)
+	box(grp, Vector3(0.0, sz.y + 0.92, 0.0), Vector3(sz.x + 2.2, 0.28, sz.z + 2.2), trim_mat)
+	return grp
+
+
+static func build_road_strip(parent: Node3D, p_start: Vector3, p_end: Vector3, width: float, mat: Material) -> MeshInstance3D:
+	## Flat visual roadway / stone path connecting outer settlements to central landmark.
+	var diff: Vector3 = p_end - p_start
+	diff.y = 0.0
+	var length: float = maxf(0.5, diff.length())
+	var mid: Vector3 = (p_start + p_end) * 0.5
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(width, 0.08, length)
+	mi.mesh = bm
+	mi.position = Vector3(mid.x, 0.04, mid.z)
+	mi.rotation.y = atan2(diff.x, diff.z)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("is_road", true)
+	parent.add_child(mi)
+	return mi
+
+
+static func build_hill_mound(parent: Node3D, pos: Vector3, top_r: float, bot_r: float, h: float, mat: Material, trim_mat: Material) -> StaticBody3D:
+	## Climbable tactical hill / cliff plateau with a gentle walkable ramp facing center.
+	var mound := static_cyl(parent, Vector3(pos.x, h * 0.5, pos.z), top_r, bot_r, h, 12, mat)
+	mound.set_meta("is_high_ground", true)
+	torus(parent, Vector3(pos.x, h + 0.06, pos.z), top_r * 0.92, 0.24, trim_mat)
+	var to_center := Vector3(-pos.x, 0.0, -pos.z)
+	var dir: Vector3 = to_center.normalized() if to_center.length_squared() > 0.1 else Vector3.BACK
+	var p_high: Vector3 = Vector3(pos.x, h, pos.z) + dir * (top_r - 0.6)
+	var p_low: Vector3 = Vector3(pos.x, 0.0, pos.z) + dir * (bot_r + h * 1.4)
+	static_ramp(parent, p_low, p_high, 4.6, 0.55, mat)
+	return mound
 
 
 static func waist_cover(parent: Node3D, pos: Vector3, sz: Vector3, yaw: float, mat: Material, trim_mat: Material) -> StaticBody3D:
@@ -341,7 +420,7 @@ static func scatter_multimesh_cyls(parent: Node3D, transforms: Array[Transform3D
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = mat
-	mmi.visibility_range_end = 175.0
+	mmi.visibility_range_end = 290.0
 	parent.add_child(mmi)
 	return mmi
 
@@ -375,7 +454,7 @@ static func add_particles(parent: Node3D, pos: Vector3, extents: Vector3, col: C
 	p.gravity = grav
 	p.initial_velocity_min = spd_min
 	p.initial_velocity_max = spd_max
-	p.visibility_range_end = 140.0
+	p.visibility_range_end = 190.0
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3.ONE * size
 	mesh.material = unshaded(col, 0.90)

@@ -109,3 +109,23 @@
 
 ## 2026-12-28 — Session 1: Environment Audit & Milestone 1 Prototype
 - Installed Godot 4.8-stable (`/home/antigravity/.local/bin/godot4`), built core combat prototype (`34/34` tests passed), configured Android export templates & `build-tools;36.1.0`, built signed `SUMMONER-milestone1-debug.apk` (`v0.1.0-milestone1`), created private GitHub repo `p77443903-pixel/SUMMONER`, and added automated GitHub Actions release CI.
+
+## Session — v0.8.0 Complete Battle Royale World Upgrade (`2026-12-28`)
+- **Engine Note**: Built natively on **Godot 4.8 + GDScript (Android APK)** — did NOT rewrite to Three.js/web. Preserved `ui/summon_gate_lobby.gd` untouched, all 5 Champions, 15 abilities, third-person camera controls, and mobile touch controls.
+- **400m × 400m Battle Royale Worlds**: Expanded all 5 arenas (`radius = 200.0`) with 7 named POIs per realm, outer settlements/compounds, connecting road strips, enterable buildings with front/back doorways, climbable hills, and pushed distant sky props/mountains beyond `r = 250m`.
+- **Distinct Arena-Specific Enemy Ecosystems + Bosses**: Added `data/enemy_registry.gd` and `entities/enemies/realm_enemy_builder.gd` (18 unique low-poly cel-shaded archetypes across Normal/Elite/Heavy/Special/Boss tiers; 8 patrol/compound mobs + 1 unique Arena Boss per realm). Defeating the Boss spawns a Mythic `boss_reward` chest.
+- **Weapon Collection, 6 Loot Containers & Inventory**: Added `data/weapon_registry.gd` (13 original Melee/Ranged/Special weapons, 5 rarities, 6 container types) and `systems/inventory_system.gd` (signature weapon preserved at index 0, auto-equip stronger pickups, swap, medkits, grenades). Updated `Fighter.get_effective_damage()` to apply `bonus_weapon_damage`.
+- **Interactive Environmental Traps**: Added `world/arena_trap.gd` (`laser`, `pillar`, `barrel`, `turret`, `landmine`, `spikes`, `poison_dart`, `cursed`) affecting BOTH `Fighter` and `SentinelEnemy` with telegraph rings, recoil animations, SFX, and cooldown resets (5 traps per realm).
+- **Audio System Upgrade**: Generated 12 new procedural WAVs via `tools/generate_world_sfx.py` (`amb_heaven`, `amb_haunted`, `amb_shadow`, `amb_military`, `amb_temple` + 7 combat/UI/zone/footstep SFX). `AudioManager` now loads **23 SFX + 5 looping realm ambience beds** with master/SFX/ambient/music volumes and anti-spam gating.
+- **Live Minimap & Full-Screen Tactical Map**: Created `ui/battle_minimap.gd` (tappable corner circular radar with POIs, roads, unopened chests, pulsing red detected enemies within fair radar range, gold Boss diamond, white safe zone, cyan-blue Playzone ring) and `ui/tactical_map_overlay.gd` (full-screen zoomable/pannable map with centered POI labels, hotkey `M`).
+- **Playzone & Event Banners**: Scaled `PlayzoneManager` to 400m phases (`190→140→96→58→28m`) and added `zone_event_banner` (`PLAYZONE SHRINKING`, `RETURN TO THE SAFE ZONE`, `REALM ENERGY COLLAPSING`).
+- **Living Wildlife**: Created `world/arena_wildlife.gd` (6 lightweight birds/bats/deer per arena patrolling & fleeing nearby players with zero physics overhead).
+- **Verification**:
+  - `tests/test_worlds_collide_s1.gd`: **25/25 PASSED**
+  - `tests/test_worlds_collide_s2.gd`: **47/47 PASSED**
+  - `tests/test_world_upgrade.gd`: **63/63 PASSED** (**135/135 total**)
+  - Visual renders captured & inspected via `xvfb-run` + `view_file` (`v08_heaven`, `v08_haunted`, `v08_shadow`, `v08_military`, `v08_temple`, `v08_tactical_map`, `v08_boss_closeup`); polished MAP pill placement, centered Tactical Map labels, widened Inventory Bar for Aurelius's full weapon name, and raised Ancient Temple jade crystal above Boss.
+- **Known Limitations**:
+  - Enemy/prop/building/wildlife meshes are stylized procedural cel-shaded geometry (not bespoke rigged Blender `.glb` characters yet).
+  - Audio beds and SFX are synthesized procedurally (copyright-safe originals; can be swapped for recorded/orchestral royalty-free beds later).
+  - Not yet profiled for sustained 60 FPS on a physical Android handset; `GFX: LOW / MED / HIGH` presets included for hardware scaling.

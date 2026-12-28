@@ -2,8 +2,8 @@
 
 An anime-inspired 3D Action RPG / PvPvE Arena game built with **Godot 4.8** and **GDScript**, targeting **Android** first.
 
-## Current Release — 220m × 220m Battle Royale Arenas (`v0.7.0-br-arenas`)
-Native Godot 4.8 Android upgrade transforming all 5 arenas into **`220m × 220m` anime-inspired tactical battle royale maps** with ~30×30 central hot-drop landmarks, 4 elevated watchtowers, 8–11 walkable ramps & bridges, 2 concealed passages, 6 interactive loot chests, `MultiMesh` bamboo/pine instancing, authoritative shrinking **Playzone**, and `GFX: LOW / MED / HIGH` presets.
+## Current Release — 400m × 400m Complete Battle Royale World Upgrade (`v0.8.0-world-upgrade`)
+Native Godot 4.8 Android upgrade transforming all 5 arenas into **`400m × 400m` battle royale worlds** with 7 named POIs per realm, outer settlements & road networks, enterable buildings, climbable hills, distinct **arena-specific enemy ecosystems + unique Bosses** (9 enemies/realm), **6 loot container types & weapon inventory** (5 rarities, medkits, grenades), **interactive environmental traps** affecting both players and enemies, **23 SFX + 5 looping realm ambience beds**, live corner **`BattleMinimap`**, zoomable/pannable full-screen **`TacticalMapOverlay` (`M`)**, Playzone event banners, and lightweight living **wildlife**.
 
 ### Playable Champions & Ability Kits (`data/champion_registry.gd` + `systems/ability_executor.gd`)
 | Champion | Class | Home Realm | HP | S1 | S2 | ULT |
@@ -21,19 +21,12 @@ Native Godot 4.8 Android upgrade transforming all 5 arenas into **`220m × 220m`
 | Attack | `ATK` button | `Left Click` / `F` / `J` |
 | Dash | `DASH` button | `Shift` / `K` |
 | Jump | `JUMP` button | `Space` |
-| Active Skill 1 | `S1` radial button | `1` / `U` |
-| Active Skill 2 | `S2` radial button | `2` / `I` |
-| Ultimate | `ULT` radial button | `3` / `O` |
+| Active Skill 1 / 2 / ULT | `S1` / `S2` / `ULT` | `1` / `2` / `3` (`U`/`I`/`O`) |
+| Interact / Open Chest | `[ OPEN CHEST ]` | `X` / `Enter` |
+| Full Tactical Map | Tap Corner Minimap | `M` |
+| Swap Weapon / Medkit / Grenade | Inventory Bar buttons | Click button |
 | Camera Orbit | Drag right side of screen | Right-click drag / `Q` & `E` |
-| Reset Match | `RESET` button | `R` |
-| Audio Toggle | `SFX: ON / OFF` | Click button |
-| Lobby | `LOBBY` button | Click button |
-
-### Sprint 2 Highlights
-- **3 Circular Mobile Skill Buttons** (`ui/skill_button.gd`) arranged cleanly around `ATK`/`DASH`/`JUMP` with live radial sweep + numeric cooldowns and outlined labels for bright/dark arena contrast.
-- **7 New Procedural Ability SFX WAVs** (`tools/generate_ability_sfx.py` → `assets/audio/ability_*.wav`, 16 total SFX in `AudioManager`).
-- **Camera Anti-Clipping Raycast & Shake** (`scenes/camera/third_person_camera.gd`): pulls forward immediately when obstructed by bunkers/crates/pillars and eases back out smoothly when clear.
-- **Lobby Polish** (`ui/summon_gate_lobby.gd`): clean `B. CHOOSE YOUR ARENA` header and selected Champion `S1`/`S2`/`ULT` names in the info bar.
+| Graphics / Audio / Reset / Lobby | Top-right utility buttons | `R` (Reset) / Click |
 
 ## Documentation
 - [GDD.md](GDD.md) — Game design & Worlds Collide overview
@@ -46,8 +39,8 @@ Native Godot 4.8 Android upgrade transforming all 5 arenas into **`220m × 220m`
 godot4 --headless --path . --import --quit
 godot4 --headless --path . -s res://tests/test_worlds_collide_s1.gd
 godot4 --headless --path . -s res://tests/test_worlds_collide_s2.gd
-godot4 --headless --path . -s res://tests/test_br_arenas.gd
+godot4 --headless --path . -s res://tests/test_world_upgrade.gd
 ```
 
 ## Installing on Android
-Download `SUMMONER-worlds-collide-br-debug.apk` from the repository's **Releases** page (`v0.7.0-br-arenas`). If you installed an earlier CI build, uninstall it first (CI generates a fresh debug keystore per run), enable *Install unknown apps*, and install directly.
+Download `SUMMONER-worlds-collide-v08-debug.apk` from the repository's **Releases** page (`v0.8.0-world-upgrade`). If you installed an earlier CI build, uninstall it first (CI generates a fresh debug keystore per run), enable *Install unknown apps*, and install directly.

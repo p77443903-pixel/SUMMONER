@@ -16,9 +16,12 @@ var current_matchup: Dictionary = {}
 var ability_executor: AbilityExecutor
 var playzone: PlayzoneManager
 var gfx_settings: GraphicsSettings
+var inventory: InventorySystem
 
 var _lobby_orbit_angle: float = 0.0
 var _dust_timer: float = 0.0
+var _step_timer: float = 0.0
+var _low_hp_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -38,6 +41,11 @@ func _ready() -> void:
 	gfx_settings = GraphicsSettings.new()
 	gfx_settings.name = "GraphicsSettings"
 	add_child(gfx_settings)
+
+	inventory = InventorySystem.new()
+	inventory.name = "InventorySystem"
+	add_child(inventory)
+
 	_apply_current_gfx()
 
 	_wire_signals()
@@ -68,6 +76,23 @@ func _physics_process(delta: float) -> void:
 	else:
 		_dust_timer = 0.06
 
+	if fighter.is_running and fighter.is_on_floor():
+		_step_timer -= delta
+		if _step_timer <= 0.0:
+			_step_timer = 0.34 if not fighter.is_dashing else 0.18
+			if audio != null:
+				audio.play_sfx(&"footstep", -11.0, randf_range(0.90, 1.12))
+			if vfx != null:
+				vfx.spawn_dust_puff(fighter.global_position + Vector3(0.0, 0.08, 0.0))
+
+	if _low_hp_timer > 0.0:
+		_low_hp_timer = maxf(0.0, _low_hp_timer - delta)
+	elif fighter.health_component != null and not fighter.health_component.is_dead:
+		var ratio: float = fighter.health_component.current_health / maxf(1.0, fighter.health_component.max_health)
+		if ratio <= 0.30 and audio != null:
+			_low_hp_timer = 4.5
+			audio.play_sfx(&"low_hp", -6.0)
+
 	if hud != null and arena_manager != null:
 		var alive: int = arena_manager.get_living_mob_count()
 		var total: int = arena_manager.active_mobs.size()
@@ -78,14 +103,46 @@ func _physics_process(delta: float) -> void:
 			hud.set_enemy_panel_visible(true)
 			var cur: float = nearest.health_component.current_health if nearest.health_component != null else 0.0
 			var mx: float = nearest.health_component.max_health if nearest.health_component != null else 120.0
-			hud.update_enemy_hud(nearest.mob_display_name, cur, mx, nearest.get_state_name())
+			hud.update_enemy_hud(nearest.mob_display_name, cur, mx, nearest.get_state_name(), nearest.is_boss)
 		else:
 			hud.set_enemy_panel_visible(false)
 
+		var near_chest: ArenaLootChest = arena_manager.get_nearest_unopened_chest(fighter.global_position, 6.8)
+		hud.set_interact_prompt(near_chest.get_prompt_text() if near_chest != null else "")
+
+		var p_yaw: float = fighter.visual_root.rotation.y if fighter.visual_root != null else 0.0
+		var z_cur: float = playzone.current_radius if playzone != null else 190.0
+		var z_tgt: float = playzone.target_radius if playzone != null else 140.0
+		hud.update_maps(
+			fighter.global_position,
+			p_yaw,
+			z_cur,
+			z_tgt,
+			arena_manager.current_arena_data,
+			arena_manager.get_chests(),
+			arena_manager.get_detected_enemies(fighter.global_position, 68.0)
+		)
+
 
 func _unhandled_input(event: InputEvent) -> void:
-	if in_match and event.is_action_pressed(&"reset_arena"):
+	if not in_match:
+		return
+	if event.is_action_pressed(&"reset_arena"):
 		reset_match()
+	elif event.is_action_pressed(&"toggle_map") and hud != null:
+		hud.toggle_tactical_map()
+		if audio != null:
+			audio.play_sfx(&"ui_click", -7.0)
+	elif event.is_action_pressed(&"interact"):
+		_try_interact_nearest_chest()
+
+
+func _try_interact_nearest_chest() -> void:
+	if arena_manager == null or fighter == null:
+		return
+	var chest: ArenaLootChest = arena_manager.get_nearest_unopened_chest(fighter.global_position, 7.2)
+	if chest != null:
+		chest.open_chest(fighter)
 
 
 func enter_arena(champion_id: String, arena_id: String) -> void:
@@ -94,7 +151,9 @@ func enter_arena(champion_id: String, arena_id: String) -> void:
 	current_matchup = ChampionRegistry.get_matchup_info(champion_id, arena_id)
 	in_match = true
 
+	var champ_data: Dictionary = ChampionRegistry.get_champion(champion_id)
 	var dmg_mult: float = float(current_matchup["damage_multiplier"])
+	fighter.bonus_weapon_damage = 0.0
 	fighter.configure_champion(champion_id, dmg_mult)
 	arena_manager.load_arena(arena_id, fighter, true)
 	_wire_mob_feedback()
@@ -102,11 +161,13 @@ func enter_arena(champion_id: String, arena_id: String) -> void:
 	fighter.reset_fighter(arena_manager.get_player_spawn())
 	if fighter.visual_root != null:
 		fighter.visual_root.rotation.y = PI # Face -Z toward realm mobs!
+	if inventory != null:
+		inventory.reset_for_champion(champ_data)
 	if ability_executor != null:
 		ability_executor.configure_for_champion(champion_id)
 	if playzone != null:
-		var arena_r: float = float(arena_manager.current_arena_data.get("radius", 110.0))
-		playzone.start_zone(fighter, maxf(24.0, arena_r - 6.0))
+		var arena_r: float = float(arena_manager.current_arena_data.get("radius", 200.0))
+		playzone.start_zone(fighter, maxf(24.0, arena_r - 10.0))
 	if camera_rig != null:
 		camera_rig.target = fighter
 		camera_rig.reset_camera()
@@ -115,13 +176,16 @@ func enter_arena(champion_id: String, arena_id: String) -> void:
 	lobby.hide_lobby()
 	hud.visible = true
 	hud.reset_controls()
-	hud.configure_champion_hud(ChampionRegistry.get_champion(champion_id), current_matchup)
+	hud.configure_champion_hud(champ_data, current_matchup)
+	if inventory != null:
+		hud.update_inventory_hud(inventory.get_summary())
 	if fighter.health_component != null:
 		hud.update_player_hp(fighter.health_component.current_health, fighter.health_component.max_health)
 	hud.update_mobs_remaining(arena_manager.get_living_mob_count(), arena_manager.active_mobs.size())
 	if audio != null:
 		hud.set_audio_label(audio.get_button_label())
-		audio.play_sfx(&"discovery_chime", -4.5)
+		audio.play_ambience(arena_id)
+		audio.play_sfx(&"boss_spawn", -6.0)
 	if gfx_settings != null:
 		hud.set_graphics_label(gfx_settings.get_preset_label())
 
@@ -129,20 +193,26 @@ func enter_arena(champion_id: String, arena_id: String) -> void:
 func reset_match() -> void:
 	if not in_match:
 		return
+	var champ_data: Dictionary = ChampionRegistry.get_champion(current_champion_id)
 	var dmg_mult: float = float(current_matchup["damage_multiplier"])
 	if ability_executor != null:
 		ability_executor.clear_all()
+	fighter.bonus_weapon_damage = 0.0
 	fighter.configure_champion(current_champion_id, dmg_mult)
 	fighter.reset_fighter(arena_manager.get_player_spawn())
 	if fighter.visual_root != null:
 		fighter.visual_root.rotation.y = PI
+	if inventory != null:
+		inventory.reset_for_champion(champ_data)
 	arena_manager.reset_mobs(fighter)
 	if playzone != null:
-		var arena_r: float = float(arena_manager.current_arena_data.get("radius", 110.0))
-		playzone.start_zone(fighter, maxf(24.0, arena_r - 6.0))
+		var arena_r: float = float(arena_manager.current_arena_data.get("radius", 200.0))
+		playzone.start_zone(fighter, maxf(24.0, arena_r - 10.0))
 	if camera_rig != null:
 		camera_rig.reset_camera()
 	hud.reset_controls()
+	if inventory != null:
+		hud.update_inventory_hud(inventory.get_summary())
 	if fighter.health_component != null:
 		hud.update_player_hp(fighter.health_component.current_health, fighter.health_component.max_health)
 
@@ -152,6 +222,8 @@ func return_to_lobby() -> void:
 		ability_executor.clear_all()
 	if playzone != null:
 		playzone.stop_zone()
+	if audio != null:
+		audio.stop_ambience()
 	_enter_lobby_mode()
 	_apply_preview(current_champion_id, current_arena_id)
 
@@ -301,12 +373,84 @@ func _wire_signals() -> void:
 				if vfx != null and fighter != null:
 					vfx.spawn_damage_number(fighter.global_position, dmg, true)
 		)
+		playzone.zone_event_banner.connect(
+			func(text: String, col: Color) -> void:
+				if in_match and hud != null:
+					hud.show_event_banner(text, col)
+				if audio != null:
+					audio.play_sfx(&"zone_warning", -4.5)
+		)
+
+	if inventory != null:
+		inventory.inventory_changed.connect(
+			func(summary: Dictionary) -> void:
+				if fighter != null:
+					fighter.bonus_weapon_damage = inventory.get_damage_bonus()
+				if hud != null:
+					hud.update_inventory_hud(summary)
+		)
+		inventory.item_picked_up.connect(
+			func(text: String, col: Color) -> void:
+				if hud != null:
+					hud.show_toast(text, col)
+		)
+
+	arena_manager.chest_opened.connect(
+		func(chest: ArenaLootChest, loot: Dictionary, _by: Node3D) -> void:
+			if inventory != null:
+				inventory.add_loot(loot)
+			if audio != null:
+				audio.play_sfx(&"weapon_pickup", -3.0)
+				audio.play_sfx(&"chest_open", -4.0)
+			if vfx != null and is_instance_valid(chest):
+				vfx.spawn_seal_burst(chest.global_position + Vector3(0.0, 1.0, 0.0))
+	)
+	arena_manager.trap_triggered.connect(
+		func(_kind: String, pos: Vector3) -> void:
+			if audio != null:
+				audio.play_sfx(&"trap_trigger", -2.5)
+			if vfx != null:
+				vfx.spawn_hit_sparks(pos + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.42, 0.16))
+	)
+	arena_manager.boss_defeated.connect(
+		func(pos: Vector3) -> void:
+			if hud != null:
+				hud.show_event_banner("BOSS DEFEATED  •  MYTHIC CHEST DROPPED!", Color(1.0, 0.84, 0.24), 4.0)
+			if audio != null:
+				audio.play_sfx(&"chest_open", -1.5)
+			if vfx != null:
+				vfx.spawn_seal_burst(pos + Vector3(0.0, 1.4, 0.0))
+	)
 
 	hud.move_input_changed.connect(func(v: Vector2) -> void: fighter.set_virtual_move(v))
 	hud.attack_requested.connect(func() -> void: if in_match: fighter.trigger_attack())
 	hud.dash_requested.connect(func() -> void: if in_match: fighter.trigger_dash())
 	hud.jump_requested.connect(func() -> void: if in_match: fighter.trigger_jump())
 	hud.ability_requested.connect(func(slot: String) -> void: if in_match and ability_executor != null: ability_executor.trigger_ability(slot))
+	hud.interact_requested.connect(_try_interact_nearest_chest)
+	hud.swap_weapon_requested.connect(
+		func() -> void:
+			if in_match and inventory != null:
+				var w: Dictionary = inventory.cycle_weapon()
+				if not w.is_empty() and hud != null:
+					hud.show_toast("EQUIPPED: %s" % (w["name"] as String), WeaponRegistry.get_rarity_color(int(w.get("rarity", 0))), 1.8)
+				if audio != null:
+					audio.play_sfx(&"ui_click", -5.0)
+	)
+	hud.medkit_requested.connect(
+		func() -> void:
+			if in_match and inventory != null and inventory.use_medkit(fighter):
+				if audio != null:
+					audio.play_sfx(&"pickup_orb", -3.0)
+				if vfx != null:
+					vfx.spawn_seal_burst(fighter.global_position + Vector3(0.0, 1.0, 0.0))
+	)
+	hud.grenade_requested.connect(
+		func() -> void:
+			if in_match and inventory != null and inventory.use_grenade(ability_executor):
+				if audio != null:
+					audio.play_sfx(&"ability_explosion", -4.0)
+	)
 	hud.reset_requested.connect(reset_match)
 	hud.lobby_requested.connect(return_to_lobby)
 	hud.audio_toggle_requested.connect(
@@ -323,4 +467,6 @@ func _wire_signals() -> void:
 				var cam3d: Camera3D = camera_rig.camera if camera_rig != null else null
 				gfx_settings.cycle_preset(sun, env, cam3d, get_viewport())
 				hud.set_graphics_label(gfx_settings.get_preset_label())
+				if audio != null:
+					audio.play_sfx(&"ui_click", -6.0)
 	)

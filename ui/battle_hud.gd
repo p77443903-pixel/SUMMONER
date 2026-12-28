@@ -12,6 +12,10 @@ signal lobby_requested()
 signal reset_requested()
 signal audio_toggle_requested()
 signal graphics_toggle_requested()
+signal interact_requested()
+signal swap_weapon_requested()
+signal medkit_requested()
+signal grenade_requested()
 
 var joystick: TouchJoystick
 var champ_name_label: Label
@@ -29,6 +33,19 @@ var enemy_state_label: Label
 var zone_status_panel: PanelContainer
 var zone_status_label: Label
 
+var minimap: BattleMinimap
+var tactical_map: TacticalMapOverlay
+var inv_weapon_label: Label
+var swap_button: Button
+var medkit_button: Button
+var grenade_button: Button
+var interact_button: Button
+var event_banner_panel: PanelContainer
+var event_banner_label: Label
+var toast_label: Label
+var _event_banner_timer: float = 0.0
+var _toast_timer: float = 0.0
+
 var dash_button: Button
 var attack_button: Button
 var jump_button: Button
@@ -45,6 +62,17 @@ func _ready() -> void:
 	_build_ui()
 	hide_modal()
 	set_enemy_panel_visible(false)
+
+
+func _process(delta: float) -> void:
+	if _event_banner_timer > 0.0:
+		_event_banner_timer = maxf(0.0, _event_banner_timer - delta)
+		if _event_banner_timer == 0.0 and event_banner_panel != null:
+			event_banner_panel.visible = false
+	if _toast_timer > 0.0:
+		_toast_timer = maxf(0.0, _toast_timer - delta)
+		if _toast_timer == 0.0 and toast_label != null:
+			toast_label.visible = false
 
 
 func configure_champion_hud(champ: Dictionary, matchup: Dictionary) -> void:
@@ -80,9 +108,10 @@ func set_enemy_panel_visible(show_it: bool) -> void:
 		enemy_panel.visible = show_it
 
 
-func update_enemy_hud(mob_name: String, cur: float, max_hp: float, state_name: String) -> void:
+func update_enemy_hud(mob_name: String, cur: float, max_hp: float, state_name: String, is_boss: bool = false) -> void:
 	if enemy_name_label != null:
-		enemy_name_label.text = mob_name
+		enemy_name_label.text = ("[BOSS] " + mob_name) if is_boss else mob_name
+		enemy_name_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.28) if is_boss else Color(1.0, 0.74, 0.76))
 	if enemy_hp_bar != null:
 		enemy_hp_bar.max_value = maxf(1.0, max_hp)
 		enemy_hp_bar.value = cur
@@ -90,6 +119,74 @@ func update_enemy_hud(mob_name: String, cur: float, max_hp: float, state_name: S
 		enemy_hp_label.text = "%d / %d" % [ceili(cur), ceili(max_hp)]
 	if enemy_state_label != null:
 		enemy_state_label.text = state_name
+
+
+func update_inventory_hud(summary: Dictionary) -> void:
+	var wname: String = summary.get("weapon_name", "Signature") as String
+	var bonus: int = int(summary.get("damage_bonus", 0.0))
+	var rcol: Color = summary.get("weapon_rarity_color", Color.WHITE) as Color
+	if inv_weapon_label != null:
+		inv_weapon_label.text = ("%s (+%d)" % [wname, bonus]) if bonus > 0 else wname
+		inv_weapon_label.add_theme_color_override("font_color", rcol)
+	if swap_button != null:
+		var wc: int = int(summary.get("weapon_count", 1))
+		swap_button.text = "SWAP (%d)" % wc
+		swap_button.disabled = wc <= 1
+	if medkit_button != null:
+		var mc: int = int(summary.get("medkits", 0))
+		medkit_button.text = "MED: %d" % mc
+		medkit_button.disabled = mc <= 0
+	if grenade_button != null:
+		var gc: int = int(summary.get("grenades", 0))
+		grenade_button.text = "GREN: %d" % gc
+		grenade_button.disabled = gc <= 0
+
+
+func set_interact_prompt(prompt_text: String) -> void:
+	if interact_button == null:
+		return
+	interact_button.visible = not prompt_text.is_empty()
+	if not prompt_text.is_empty():
+		interact_button.text = prompt_text
+
+
+func show_toast(text: String, col: Color = Color(1.0, 0.90, 0.42), duration: float = 2.6) -> void:
+	if toast_label == null:
+		return
+	toast_label.text = text
+	toast_label.add_theme_color_override("font_color", col)
+	toast_label.visible = true
+	_toast_timer = duration
+
+
+func show_event_banner(text: String, col: Color = Color(0.32, 0.90, 1.0), duration: float = 3.2) -> void:
+	if event_banner_label == null or event_banner_panel == null:
+		return
+	event_banner_label.text = text
+	event_banner_label.add_theme_color_override("font_color", col)
+	event_banner_panel.visible = true
+	_event_banner_timer = duration
+
+
+func update_maps(
+	p_pos: Vector3,
+	p_yaw: float,
+	cur_zone_r: float,
+	tgt_zone_r: float,
+	a_data: Dictionary,
+	chests: Array[ArenaLootChest],
+	enemies: Array[Dictionary]
+) -> void:
+	if minimap != null:
+		minimap.update_state(p_pos, p_yaw, cur_zone_r, tgt_zone_r, a_data, chests, enemies)
+	if tactical_map != null:
+		tactical_map.update_state(p_pos, p_yaw, cur_zone_r, tgt_zone_r, a_data, chests, enemies)
+
+
+func toggle_tactical_map() -> bool:
+	if tactical_map != null:
+		return tactical_map.toggle_map()
+	return false
 
 
 func update_dash_cooldown(remaining: float, _total: float) -> void:
@@ -164,6 +261,9 @@ func reset_controls() -> void:
 	update_dash_cooldown(0.0, 1.0)
 	for slot: String in ["s1", "s2", "ult"]:
 		update_ability_cooldown(slot, 0.0, 1.0)
+	set_interact_prompt("")
+	if tactical_map != null:
+		tactical_map.close_map()
 	hide_modal()
 
 
@@ -366,6 +466,94 @@ func _build_ui() -> void:
 		sb.pressed.connect(func() -> void: ability_requested.emit(slot_id))
 		cluster.add_child(sb)
 		skill_buttons[slot_id] = sb
+
+	# Live Corner Radar Minimap (under top-left Champion card; tap to expand full Tactical Map).
+	minimap = BattleMinimap.new()
+	minimap.name = "BattleMinimap"
+	minimap.position = Vector2(18, 118)
+	minimap.size = Vector2(132, 132)
+	minimap.map_pressed.connect(func() -> void: toggle_tactical_map())
+	root.add_child(minimap)
+
+	# Playzone Event Banner (top-center under zone pill).
+	event_banner_panel = PanelContainer.new()
+	event_banner_panel.visible = false
+	event_banner_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	event_banner_panel.position = Vector2(-180, 128)
+	event_banner_panel.custom_minimum_size = Vector2(360, 0)
+	event_banner_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.08, 0.12, 0.24, 0.90), Color(0.28, 0.90, 1.0), 8.0))
+	root.add_child(event_banner_panel)
+	event_banner_label = Label.new()
+	event_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	event_banner_label.add_theme_font_size_override("font_size", 15)
+	event_banner_panel.add_child(event_banner_label)
+
+	# Loot Pickup Toast Notification (above inventory bar).
+	toast_label = Label.new()
+	toast_label.visible = false
+	toast_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	toast_label.offset_left = -220
+	toast_label.offset_top = -132
+	toast_label.offset_right = 220
+	toast_label.offset_bottom = -104
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_label.add_theme_font_size_override("font_size", 13)
+	toast_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	toast_label.add_theme_constant_override("outline_size", 4)
+	root.add_child(toast_label)
+
+	# Contextual Interact Button (near unopened chests).
+	interact_button = _util_btn("[ OPEN CHEST ]", 210)
+	interact_button.visible = false
+	interact_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	interact_button.offset_left = -105
+	interact_button.offset_top = -104
+	interact_button.offset_right = 105
+	interact_button.offset_bottom = -66
+	interact_button.add_theme_stylebox_override("normal", _round_style(Color(0.14, 0.36, 0.28, 0.92), Color(0.30, 1.0, 0.72), 14))
+	interact_button.pressed.connect(func() -> void: interact_requested.emit())
+	root.add_child(interact_button)
+
+	# Compact Bottom-Center Inventory & Equipment Bar.
+	var inv_panel := PanelContainer.new()
+	inv_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	inv_panel.offset_left = -260
+	inv_panel.offset_top = -56
+	inv_panel.offset_right = 260
+	inv_panel.offset_bottom = -12
+	inv_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.09, 0.20, 0.84), Color(0.90, 0.74, 0.36, 0.80), 8.0))
+	root.add_child(inv_panel)
+
+	var inv_row := HBoxContainer.new()
+	inv_row.add_theme_constant_override("separation", 6)
+	inv_panel.add_child(inv_row)
+
+	inv_weapon_label = Label.new()
+	inv_weapon_label.text = "Signature Weapon"
+	inv_weapon_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inv_weapon_label.add_theme_font_size_override("font_size", 11)
+	inv_weapon_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	inv_row.add_child(inv_weapon_label)
+
+	swap_button = _util_btn("SWAP (1)", 74)
+	swap_button.custom_minimum_size = Vector2(74, 28)
+	swap_button.pressed.connect(func() -> void: swap_weapon_requested.emit())
+	inv_row.add_child(swap_button)
+
+	medkit_button = _util_btn("MED: 1", 64)
+	medkit_button.custom_minimum_size = Vector2(64, 28)
+	medkit_button.pressed.connect(func() -> void: medkit_requested.emit())
+	inv_row.add_child(medkit_button)
+
+	grenade_button = _util_btn("GREN: 1", 70)
+	grenade_button.custom_minimum_size = Vector2(70, 28)
+	grenade_button.pressed.connect(func() -> void: grenade_requested.emit())
+	inv_row.add_child(grenade_button)
+
+	# Full-screen Interactive Tactical Map Overlay.
+	tactical_map = TacticalMapOverlay.new()
+	tactical_map.name = "TacticalMapOverlay"
+	root.add_child(tactical_map)
 
 	# Victory / Defeat Modal ("REALM CONQUERED" — never "Booyah").
 	modal_panel = PanelContainer.new()

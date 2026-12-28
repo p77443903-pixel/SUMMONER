@@ -43,27 +43,27 @@ func apply_preset(preset: Preset, sun: DirectionalLight3D, env: Environment, cam
 			if env != null:
 				env.fog_enabled = false
 			if camera != null:
-				camera.far = 210.0
+				camera.far = 250.0
 			if viewport != null:
 				viewport.scaling_3d_scale = 0.72
 		Preset.MED:
 			if sun != null:
 				sun.shadow_enabled = true
-				sun.directional_shadow_max_distance = 82.0
+				sun.directional_shadow_max_distance = 96.0
 			if env != null:
 				env.fog_enabled = true
 			if camera != null:
-				camera.far = 310.0
+				camera.far = 380.0
 			if viewport != null:
 				viewport.scaling_3d_scale = 0.88
 		Preset.HIGH:
 			if sun != null:
 				sun.shadow_enabled = true
-				sun.directional_shadow_max_distance = 120.0
+				sun.directional_shadow_max_distance = 148.0
 			if env != null:
 				env.fog_enabled = true
 			if camera != null:
-				camera.far = 440.0
+				camera.far = 540.0
 			if viewport != null:
 				viewport.scaling_3d_scale = 1.0
 	preset_changed.emit(get_preset_label())

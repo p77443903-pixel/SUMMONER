@@ -47,6 +47,10 @@ var target: Node3D
 var override_target: Node3D = null
 var anim_player: AnimationPlayer = null
 var mob_display_name: String = "SENTINEL"
+var tier_name: String = "NORMAL"
+var archetype_id: String = "sentinel"
+var is_boss: bool = false
+var _custom_rig_holder: Node3D = null
 
 var is_stunned: bool:
 	get:
@@ -117,6 +121,40 @@ func apply_realm_theme(armor_col: Color, trim_col: Color, core_col: Color, displ
 			var blended: Color = trim_col if i % 3 == 1 else armor_col
 			mat.set_shader_parameter("albedo_color", blended)
 			mat.set_shader_parameter("rim_color", core_col.lightened(0.35))
+
+
+func apply_realm_archetype(spec: Dictionary) -> void:
+	mob_display_name = spec.get("name", "SENTINEL") as String
+	tier_name = spec.get("tier", "NORMAL") as String
+	archetype_id = spec.get("archetype", "angel_knight") as String
+	is_boss = (tier_name == "BOSS")
+	_base_core_color = spec.get("glow", Color(0.95, 0.22, 0.35)) as Color
+
+	var ts: Dictionary = EnemyRegistry.get_tier_stats(tier_name)
+	move_speed = float(ts["spd"])
+	attack_damage = float(ts["dmg"])
+	aggro_range = float(ts["aggro"])
+	leash_range = aggro_range + 14.0
+	if attack_hitbox != null:
+		attack_hitbox.damage = attack_damage
+	if health_component != null:
+		health_component.max_health = float(ts["hp"])
+		health_component.reset_health()
+
+	# Hide generic sentinel.glb mesh and mount the arena-specific stylized 3D archetype!
+	if model_root != null:
+		model_root.visible = false
+	if visual_root != null:
+		if _custom_rig_holder == null:
+			_custom_rig_holder = Node3D.new()
+			_custom_rig_holder.name = "RealmArchetypeMesh"
+			visual_root.add_child(_custom_rig_holder)
+		var built: Dictionary = RealmEnemyBuilder.build_enemy_mesh(_custom_rig_holder, spec)
+		_toon_materials = built["materials"] as Array[ShaderMaterial]
+		_core_material = built["core_material"] as ShaderMaterial
+	set_meta("enemy_tier", tier_name)
+	set_meta("enemy_archetype", archetype_id)
+	set_meta("is_boss", is_boss)
 
 
 func set_target(new_target: Node3D) -> void:

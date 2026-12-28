@@ -1,10 +1,14 @@
 class_name ArenaManager
 extends Node3D
-## Loads any of the 5 Dimensional Arenas, applies sky/fog/sun lighting, spawns 3 realm-themed enemy mobs,
+## Loads any of the 5 400m x 400m Dimensional Arenas, applies sky/fog/sun lighting,
+## spawns distinct arena-specific enemy ecosystems + 1 Arena Boss, wires chests/traps/wildlife,
 ## and reserves the Sprint 4 'hell_realm' sub-dimension hook.
 
 signal arena_loaded(arena_id: String, arena_data: Dictionary)
 signal all_mobs_defeated()
+signal boss_defeated(world_pos: Vector3)
+signal chest_opened(chest: ArenaLootChest, loot_data: Dictionary, by_node: Node3D)
+signal trap_triggered(trap_kind: String, world_pos: Vector3)
 
 @export var mob_scene: PackedScene
 @export var world_environment: WorldEnvironment
@@ -13,11 +17,15 @@ signal all_mobs_defeated()
 var current_arena_id: String = "heaven_kingdom"
 var current_arena_data: Dictionary = {}
 var active_mobs: Array[SentinelEnemy] = []
+var active_chests: Array[ArenaLootChest] = []
+var active_traps: Array[ArenaTrap] = []
+var active_wildlife: Array[ArenaWildlife] = []
 
 var _arena_geometry: Node3D
 var _mobs_root: Node3D
 var _custom_arenas: Dictionary = {}
 var _victory_emitted: bool = false
+var _boss_reward_spawned: bool = false
 var _lightning_timer: float = 7.5
 var _lightning_flash: float = 0.0
 var _base_sun_energy: float = 0.85
@@ -60,7 +68,7 @@ func has_reserved_slot(arena_id: String) -> bool:
 
 
 func get_player_spawn() -> Vector3:
-	return current_arena_data.get("player_spawn", Vector3(0.0, 0.35, 19.5)) as Vector3
+	return current_arena_data.get("player_spawn", Vector3(0.0, 0.35, 38.0)) as Vector3
 
 
 func load_arena(arena_id: String, target: Node3D, spawn_mobs: bool = true) -> void:
@@ -71,9 +79,11 @@ func load_arena(arena_id: String, target: Node3D, spawn_mobs: bool = true) -> vo
 	current_arena_id = arena_id
 	current_arena_data = _custom_arenas[arena_id] if _custom_arenas.has(arena_id) else ArenaRegistry.get_arena(arena_id)
 	_victory_emitted = false
+	_boss_reward_spawned = false
 
 	_apply_atmosphere(current_arena_data)
 	ArenaBuilder.build_arena(_arena_geometry, current_arena_data)
+	_wire_world_entities(target)
 	_clear_mobs()
 	if spawn_mobs:
 		_spawn_realm_mobs(target)
@@ -82,6 +92,7 @@ func load_arena(arena_id: String, target: Node3D, spawn_mobs: bool = true) -> vo
 
 func reset_mobs(target: Node3D) -> void:
 	_victory_emitted = false
+	_boss_reward_spawned = false
 	var pts: Array = current_arena_data.get("spawn_points", [])
 	for i: int in range(mini(active_mobs.size(), pts.size())):
 		var m: SentinelEnemy = active_mobs[i]
@@ -109,6 +120,75 @@ func get_nearest_living_mob(from_pos: Vector3) -> SentinelEnemy:
 			best_d2 = d2
 			best = m
 	return best
+
+
+func get_boss_mob() -> SentinelEnemy:
+	for m: SentinelEnemy in active_mobs:
+		if is_instance_valid(m) and m.is_boss and m.current_state != SentinelEnemy.AIState.DEAD:
+			return m
+	return null
+
+
+func get_chests() -> Array[ArenaLootChest]:
+	var valid: Array[ArenaLootChest] = []
+	for c: ArenaLootChest in active_chests:
+		if is_instance_valid(c):
+			valid.append(c)
+	return valid
+
+
+func get_nearest_unopened_chest(from_pos: Vector3, max_dist: float = 6.5) -> ArenaLootChest:
+	var best: ArenaLootChest = null
+	var best_d2: float = max_dist * max_dist
+	for c: ArenaLootChest in active_chests:
+		if not is_instance_valid(c) or c.is_opened:
+			continue
+		var d2: float = c.global_position.distance_squared_to(from_pos)
+		if d2 <= best_d2:
+			best_d2 = d2
+			best = c
+	return best
+
+
+func get_detected_enemies(player_pos: Vector3, detect_range: float = 68.0) -> Array[Dictionary]:
+	## Gameplay-fair radar detection: shows enemies inside range or actively alerted/Boss.
+	var list: Array[Dictionary] = []
+	var r2: float = detect_range * detect_range
+	for m: SentinelEnemy in active_mobs:
+		if not is_instance_valid(m) or m.current_state == SentinelEnemy.AIState.DEAD:
+			continue
+		var d2: float = Vector2(m.global_position.x - player_pos.x, m.global_position.z - player_pos.z).length_squared()
+		var alerted: bool = m.current_state in [SentinelEnemy.AIState.CHASE, SentinelEnemy.AIState.TELEGRAPH, SentinelEnemy.AIState.ATTACK]
+		if d2 <= r2 or alerted or m.is_boss:
+			list.append({
+				"pos": Vector2(m.global_position.x, m.global_position.z),
+				"is_boss": m.is_boss,
+				"tier": m.tier_name,
+				"name": m.mob_display_name,
+				"dist": sqrt(d2),
+			})
+	return list
+
+
+func _wire_world_entities(target: Node3D) -> void:
+	active_chests.clear()
+	active_traps.clear()
+	active_wildlife.clear()
+	if _arena_geometry == null:
+		return
+	for node: Node in _arena_geometry.get_children():
+		if node is ArenaLootChest:
+			var chest := node as ArenaLootChest
+			chest.opened.connect(func(c: ArenaLootChest, loot: Dictionary, by: Node3D) -> void: chest_opened.emit(c, loot, by))
+			active_chests.append(chest)
+		elif node is ArenaTrap:
+			var trap := node as ArenaTrap
+			trap.trap_triggered.connect(func(kind: String, pos: Vector3) -> void: trap_triggered.emit(kind, pos))
+			active_traps.append(trap)
+		elif node is ArenaWildlife:
+			var w := node as ArenaWildlife
+			w.flee_target = target
+			active_wildlife.append(w)
 
 
 func _apply_atmosphere(d: Dictionary) -> void:
@@ -145,19 +225,43 @@ func _spawn_realm_mobs(target: Node3D) -> void:
 	if mob_scene == null:
 		return
 	var pts: Array = current_arena_data.get("spawn_points", [])
-	for pt: Vector3 in pts:
+	var roster: Array = EnemyRegistry.get_roster(current_arena_id)
+	var non_boss: Array[Dictionary] = []
+	var boss_spec: Dictionary = {}
+	for spec_var: Variant in roster:
+		var spec := spec_var as Dictionary
+		if (spec.get("tier", "NORMAL") as String) == "BOSS":
+			boss_spec = spec
+		else:
+			non_boss.append(spec)
+
+	for i: int in range(pts.size()):
+		var pt: Vector3 = pts[i] as Vector3
+		var is_last_boss: bool = (i == pts.size() - 1) and not boss_spec.is_empty()
+		var spec_to_use: Dictionary = boss_spec if is_last_boss else non_boss[i % maxi(1, non_boss.size())]
+
 		var mob := mob_scene.instantiate() as SentinelEnemy
 		_mobs_root.add_child(mob)
 		mob.set_target(target)
 		mob.reset_enemy(pt)
-		mob.apply_realm_theme(
-			current_arena_data["mob_armor"] as Color,
-			current_arena_data["mob_trim"] as Color,
-			current_arena_data["mob_core"] as Color,
-			current_arena_data["mob_name"] as String
-		)
+		mob.apply_realm_archetype(spec_to_use)
+		if is_last_boss:
+			var boss_ref: WeakRef = weakref(mob)
+			mob.defeated.connect(func() -> void: _on_boss_defeated(boss_ref))
 		mob.defeated.connect(_on_mob_defeated)
 		active_mobs.append(mob)
+
+
+func _on_boss_defeated(boss_ref: WeakRef) -> void:
+	if _boss_reward_spawned:
+		return
+	_boss_reward_spawned = true
+	var obj: Object = boss_ref.get_ref()
+	var spawn_pos: Vector3 = (obj as Node3D).global_position if obj != null else Vector3(0.0, 2.8, 0.0)
+	var reward := ArenaBuilder.spawn_loot_chest(_arena_geometry, spawn_pos + Vector3(0.0, 0.2, 0.0), Color(1.0, 0.24, 0.28), "boss_reward", 99)
+	reward.opened.connect(func(c: ArenaLootChest, loot: Dictionary, by: Node3D) -> void: chest_opened.emit(c, loot, by))
+	active_chests.append(reward)
+	boss_defeated.emit(spawn_pos)
 
 
 func _on_mob_defeated() -> void:

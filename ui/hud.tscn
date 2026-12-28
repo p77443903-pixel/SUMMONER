@@ -1,0 +1,332 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://ui/hud.gd" id="1_hud"]
+[ext_resource type="Script" path="res://ui/virtual_joystick.gd" id="2_joy"]
+
+[sub_resource type="StyleBoxFlat" id="Style_panel"]
+bg_color = Color(0.08, 0.11, 0.22, 0.72)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.88, 0.73, 0.38, 0.78)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="Style_bar_bg"]
+bg_color = Color(0.04, 0.05, 0.10, 0.85)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="Style_player_fill"]
+bg_color = Color(0.24, 0.82, 0.96, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="Style_enemy_fill"]
+bg_color = Color(0.95, 0.28, 0.36, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="Style_btn"]
+bg_color = Color(0.14, 0.20, 0.38, 0.82)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.88, 0.74, 0.40, 0.85)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="Style_btn_pressed"]
+bg_color = Color(0.88, 0.68, 0.28, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.96, 0.80, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="Style_atk_btn"]
+bg_color = Color(0.16, 0.48, 0.78, 0.88)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.62, 0.96, 1, 0.95)
+corner_radius_top_left = 48
+corner_radius_top_right = 48
+corner_radius_bottom_right = 48
+corner_radius_bottom_left = 48
+
+[sub_resource type="StyleBoxFlat" id="Style_atk_pressed"]
+bg_color = Color(0.38, 0.86, 1, 0.95)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 48
+corner_radius_top_right = 48
+corner_radius_bottom_right = 48
+corner_radius_bottom_left = 48
+
+[node name="HUD" type="CanvasLayer" node_paths=PackedStringArray("player_hp_bar", "player_hp_label", "player_state_label", "enemy_panel", "enemy_hp_bar", "enemy_hp_label", "enemy_state_label", "joystick", "run_button", "jump_button", "attack_button", "reset_button", "result_banner", "result_title_label", "result_retry_button")]
+script = ExtResource("1_hud")
+player_hp_bar = NodePath("Root/TopLeft/VBox/PlayerHPBar")
+player_hp_label = NodePath("Root/TopLeft/VBox/TopRow/PlayerHPLabel")
+player_state_label = NodePath("Root/TopLeft/VBox/PlayerStateLabel")
+enemy_panel = NodePath("Root/TopRight/EnemyPanel")
+enemy_hp_bar = NodePath("Root/TopRight/EnemyPanel/VBox/EnemyHPBar")
+enemy_hp_label = NodePath("Root/TopRight/EnemyPanel/VBox/TopRow/EnemyHPLabel")
+enemy_state_label = NodePath("Root/TopRight/EnemyPanel/VBox/EnemyStateLabel")
+joystick = NodePath("Root/VirtualJoystick")
+run_button = NodePath("Root/ActionCluster/RunButton")
+jump_button = NodePath("Root/ActionCluster/JumpButton")
+attack_button = NodePath("Root/ActionCluster/AttackButton")
+reset_button = NodePath("Root/TopRight/ResetButton")
+result_banner = NodePath("Root/ResultBanner")
+result_title_label = NodePath("Root/ResultBanner/VBox/ResultTitle")
+result_retry_button = NodePath("Root/ResultBanner/VBox/RetryButton")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopLeft" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 20.0
+offset_top = 18.0
+offset_right = 310.0
+offset_bottom = 96.0
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="VBox" type="VBoxContainer" parent="Root/TopLeft"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopRow" type="HBoxContainer" parent="Root/TopLeft/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Root/TopLeft/VBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.92, 0.72, 1)
+theme_override_font_sizes/font_size = 15
+text = "SUMMONER"
+
+[node name="PlayerHPLabel" type="Label" parent="Root/TopLeft/VBox/TopRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "100 / 100"
+
+[node name="PlayerHPBar" type="ProgressBar" parent="Root/TopLeft/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+theme_override_styles/background = SubResource("Style_bar_bg")
+theme_override_styles/fill = SubResource("Style_player_fill")
+value = 100.0
+show_percentage = false
+
+[node name="PlayerStateLabel" type="Label" parent="Root/TopLeft/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.86, 1, 0.9)
+theme_override_font_sizes/font_size = 12
+text = "READY"
+
+[node name="TopRight" type="HBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -396.0
+offset_top = 18.0
+offset_right = -20.0
+offset_bottom = 96.0
+grow_horizontal = 0
+theme_override_constants/separation = 10
+
+[node name="EnemyPanel" type="PanelContainer" parent="Root/TopRight"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="VBox" type="VBoxContainer" parent="Root/TopRight/EnemyPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopRow" type="HBoxContainer" parent="Root/TopRight/EnemyPanel/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Root/TopRight/EnemyPanel/VBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.72, 0.76, 1)
+theme_override_font_sizes/font_size = 15
+text = "SENTINEL"
+
+[node name="EnemyHPLabel" type="Label" parent="Root/TopRight/EnemyPanel/VBox/TopRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.9, 1)
+theme_override_font_sizes/font_size = 14
+text = "120 / 120"
+
+[node name="EnemyHPBar" type="ProgressBar" parent="Root/TopRight/EnemyPanel/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+theme_override_styles/background = SubResource("Style_bar_bg")
+theme_override_styles/fill = SubResource("Style_enemy_fill")
+max_value = 120.0
+value = 120.0
+show_percentage = false
+
+[node name="EnemyStateLabel" type="Label" parent="Root/TopRight/EnemyPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.74, 0.56, 0.95)
+theme_override_font_sizes/font_size = 12
+text = "IDLE"
+
+[node name="ResetButton" type="Button" parent="Root/TopRight"]
+custom_minimum_size = Vector2(82, 46)
+layout_mode = 2
+size_flags_vertical = 0
+theme_override_colors/font_color = Color(1, 0.95, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("Style_btn")
+theme_override_styles/hover = SubResource("Style_btn")
+theme_override_styles/pressed = SubResource("Style_btn_pressed")
+text = "RESET"
+
+[node name="VirtualJoystick" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 34.0
+offset_top = -194.0
+offset_right = 194.0
+offset_bottom = -34.0
+grow_vertical = 0
+script = ExtResource("2_joy")
+
+[node name="ActionCluster" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_top = -220.0
+offset_right = -24.0
+offset_bottom = -24.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="RunButton" type="Button" parent="Root/ActionCluster"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 14.0
+offset_top = 114.0
+offset_right = 104.0
+offset_bottom = 166.0
+theme_override_colors/font_color = Color(1, 0.95, 0.82, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("Style_btn")
+theme_override_styles/hover = SubResource("Style_btn")
+theme_override_styles/pressed = SubResource("Style_btn_pressed")
+toggle_mode = true
+text = "RUN"
+
+[node name="JumpButton" type="Button" parent="Root/ActionCluster"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 132.0
+offset_top = 12.0
+offset_right = 222.0
+offset_bottom = 68.0
+theme_override_colors/font_color = Color(0.92, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("Style_btn")
+theme_override_styles/hover = SubResource("Style_btn")
+theme_override_styles/pressed = SubResource("Style_btn_pressed")
+text = "JUMP"
+
+[node name="AttackButton" type="Button" parent="Root/ActionCluster"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 120.0
+offset_top = 86.0
+offset_right = 216.0
+offset_bottom = 182.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("Style_atk_btn")
+theme_override_styles/hover = SubResource("Style_atk_btn")
+theme_override_styles/pressed = SubResource("Style_atk_pressed")
+text = "ATK"
+
+[node name="ResultBanner" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -180.0
+offset_top = -72.0
+offset_right = 180.0
+offset_bottom = 72.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="VBox" type="VBoxContainer" parent="Root/ResultBanner"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 14
+
+[node name="ResultTitle" type="Label" parent="Root/ResultBanner/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.65, 1)
+theme_override_font_sizes/font_size = 24
+text = "SENTINEL DEFEATED"
+horizontal_alignment = 1
+
+[node name="RetryButton" type="Button" parent="Root/ResultBanner/VBox"]
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 0.96, 0.85, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("Style_btn")
+theme_override_styles/hover = SubResource("Style_btn")
+theme_override_styles/pressed = SubResource("Style_btn_pressed")
+text = "PLAY AGAIN"

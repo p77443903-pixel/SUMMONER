@@ -1,0 +1,21 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/camera/third_person_camera.gd" id="1_cam"]
+
+[node name="ThirdPersonCamera" type="Node3D" node_paths=PackedStringArray("pitch_pivot", "spring_arm", "camera")]
+script = ExtResource("1_cam")
+pitch_pivot = NodePath("PitchPivot")
+spring_arm = NodePath("PitchPivot/SpringArm3D")
+camera = NodePath("PitchPivot/SpringArm3D/Camera3D")
+
+[node name="PitchPivot" type="Node3D" parent="."]
+
+[node name="SpringArm3D" type="SpringArm3D" parent="PitchPivot"]
+collision_mask = 1
+spring_length = 6.2
+margin = 0.25
+
+[node name="Camera3D" type="Camera3D" parent="PitchPivot/SpringArm3D"]
+current = true
+fov = 62.0
+far = 250.0

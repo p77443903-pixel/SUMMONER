@@ -1,0 +1,23 @@
+# Godot 4 generated files
+.godot/
+.import/
+*.translation
+
+# Builds & local artifacts
+builds/
+*.apk
+*.aab
+*.pck
+*.zip
+*.log
+
+# Keystores & secrets
+*.keystore
+*.jks
+export_credentials.cfg
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*~

@@ -7,6 +7,7 @@ signal move_input_changed(direction: Vector2)
 signal attack_requested()
 signal dash_requested()
 signal jump_requested()
+signal ability_requested(slot: String)
 signal lobby_requested()
 signal reset_requested()
 signal audio_toggle_requested()
@@ -29,6 +30,7 @@ var dash_button: Button
 var attack_button: Button
 var jump_button: Button
 var audio_button: Button
+var skill_buttons: Dictionary = {}
 
 var modal_panel: PanelContainer
 var modal_title_label: Label
@@ -49,6 +51,11 @@ func configure_champion_hud(champ: Dictionary, matchup: Dictionary) -> void:
 	if affinity_tag_label != null:
 		affinity_tag_label.text = matchup["hud_tag"] as String
 		affinity_tag_label.add_theme_color_override("font_color", matchup["badge_color"] as Color)
+	var abilities: Dictionary = champ.get("abilities", {}) as Dictionary
+	for slot: String in ["s1", "s2", "ult"]:
+		var btn: SkillButton = skill_buttons.get(slot) as SkillButton
+		if btn != null and abilities.has(slot):
+			btn.configure_ability(slot, abilities[slot] as Dictionary)
 
 
 func update_player_hp(cur: float, max_hp: float) -> void:
@@ -92,6 +99,12 @@ func update_dash_cooldown(remaining: float, _total: float) -> void:
 		dash_button.disabled = false
 
 
+func update_ability_cooldown(slot: String, remaining: float, total: float) -> void:
+	var btn: SkillButton = skill_buttons.get(slot) as SkillButton
+	if btn != null:
+		btn.set_cooldown(remaining, total)
+
+
 func set_audio_label(label: String) -> void:
 	if audio_button != null:
 		audio_button.text = label
@@ -129,6 +142,8 @@ func reset_controls() -> void:
 	if joystick != null:
 		joystick.reset_joystick()
 	update_dash_cooldown(0.0, 1.0)
+	for slot: String in ["s1", "s2", "ult"]:
+		update_ability_cooldown(slot, 0.0, 1.0)
 	hide_modal()
 
 
@@ -253,31 +268,33 @@ func _build_ui() -> void:
 	joystick.joystick_changed.connect(func(v: Vector2) -> void: move_input_changed.emit(v))
 	root.add_child(joystick)
 
-	# Bottom-right Action Cluster: ATK, DASH, JUMP (leaving clean arc space for 3 Sprint 2 skill buttons!).
+	# Bottom-right Action Cluster: ATK, DASH, JUMP + 3 Sprint 2 circular SkillButtons (S1, S2, ULT).
 	var cluster := Control.new()
 	cluster.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	cluster.offset_left = -310
-	cluster.offset_top = -240
-	cluster.offset_right = -24
-	cluster.offset_bottom = -20
+	cluster.offset_left = -356
+	cluster.offset_top = -316
+	cluster.offset_right = -18
+	cluster.offset_bottom = -16
 	cluster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(cluster)
 
 	attack_button = Button.new()
 	attack_button.text = "ATK"
-	attack_button.position = Vector2(168, 106)
-	attack_button.size = Vector2(96, 96)
+	attack_button.position = Vector2(228, 194)
+	attack_button.size = Vector2(92, 92)
+	attack_button.focus_mode = Control.FOCUS_NONE
 	attack_button.add_theme_font_size_override("font_size", 19)
-	attack_button.add_theme_stylebox_override("normal", _round_style(Color(0.18, 0.50, 0.84, 0.90), Color(0.62, 0.96, 1.0), 48))
-	attack_button.add_theme_stylebox_override("pressed", _round_style(Color(0.38, 0.86, 1.0, 0.95), Color.WHITE, 48))
+	attack_button.add_theme_stylebox_override("normal", _round_style(Color(0.18, 0.50, 0.84, 0.90), Color(0.62, 0.96, 1.0), 46))
+	attack_button.add_theme_stylebox_override("pressed", _round_style(Color(0.38, 0.86, 1.0, 0.95), Color.WHITE, 46))
 	attack_button.pressed.connect(func() -> void: attack_requested.emit())
 	cluster.add_child(attack_button)
 
 	dash_button = Button.new()
 	dash_button.text = "DASH"
-	dash_button.position = Vector2(68, 126)
-	dash_button.size = Vector2(82, 66)
-	dash_button.add_theme_font_size_override("font_size", 14)
+	dash_button.position = Vector2(138, 224)
+	dash_button.size = Vector2(72, 56)
+	dash_button.focus_mode = Control.FOCUS_NONE
+	dash_button.add_theme_font_size_override("font_size", 13)
 	dash_button.add_theme_stylebox_override("normal", _round_style(Color(0.32, 0.22, 0.54, 0.88), Color(0.84, 0.68, 1.0), 20))
 	dash_button.add_theme_stylebox_override("disabled", _round_style(Color(0.14, 0.14, 0.20, 0.65), Color(0.45, 0.45, 0.52), 20))
 	dash_button.add_theme_stylebox_override("pressed", _round_style(Color(0.56, 0.36, 0.88, 0.95), Color.WHITE, 20))
@@ -286,13 +303,31 @@ func _build_ui() -> void:
 
 	jump_button = Button.new()
 	jump_button.text = "JUMP"
-	jump_button.position = Vector2(182, 24)
-	jump_button.size = Vector2(82, 62)
-	jump_button.add_theme_font_size_override("font_size", 14)
+	jump_button.position = Vector2(250, 114)
+	jump_button.size = Vector2(68, 54)
+	jump_button.focus_mode = Control.FOCUS_NONE
+	jump_button.add_theme_font_size_override("font_size", 13)
 	jump_button.add_theme_stylebox_override("normal", _round_style(Color(0.14, 0.22, 0.38, 0.88), Color(0.90, 0.74, 0.38), 18))
 	jump_button.add_theme_stylebox_override("pressed", _round_style(Color(0.88, 0.68, 0.28, 0.95), Color.WHITE, 18))
 	jump_button.pressed.connect(func() -> void: jump_requested.emit())
 	cluster.add_child(jump_button)
+
+	# Fan layout: S1 (Active 1), S2 (Active 2), ULT (Ultimate).
+	var slot_specs: Array = [
+		["s1", Vector2(140, 136), Vector2(68, 68)],
+		["s2", Vector2(182, 58), Vector2(68, 68)],
+		["ult", Vector2(52, 168), Vector2(78, 78)],
+	]
+	for spec: Array in slot_specs:
+		var slot_id: String = spec[0] as String
+		var sb := SkillButton.new()
+		sb.ability_slot = slot_id
+		sb.is_ultimate = (slot_id == "ult")
+		sb.position = spec[1] as Vector2
+		sb.size = spec[2] as Vector2
+		sb.pressed.connect(func() -> void: ability_requested.emit(slot_id))
+		cluster.add_child(sb)
+		skill_buttons[slot_id] = sb
 
 	# Victory / Defeat Modal ("REALM CONQUERED" — never "Booyah").
 	modal_panel = PanelContainer.new()

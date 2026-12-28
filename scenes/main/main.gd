@@ -13,12 +13,21 @@ var in_match: bool = false
 var current_champion_id: String = "aurelius"
 var current_arena_id: String = "heaven_kingdom"
 var current_matchup: Dictionary = {}
+var ability_executor: AbilityExecutor
 
 var _lobby_orbit_angle: float = 0.0
 var _dust_timer: float = 0.0
 
 
 func _ready() -> void:
+	ability_executor = AbilityExecutor.new()
+	ability_executor.name = "AbilityExecutor"
+	add_child(ability_executor)
+	ability_executor.arena_manager = arena_manager
+	ability_executor.camera_rig = camera_rig
+	ability_executor.vfx = vfx
+	ability_executor.audio = audio
+	ability_executor.bind_fighter(fighter)
 	_wire_signals()
 	_apply_preview(current_champion_id, current_arena_id)
 	_enter_lobby_mode()
@@ -81,6 +90,8 @@ func enter_arena(champion_id: String, arena_id: String) -> void:
 	fighter.reset_fighter(arena_manager.get_player_spawn())
 	if fighter.visual_root != null:
 		fighter.visual_root.rotation.y = PI # Face -Z toward realm mobs!
+	if ability_executor != null:
+		ability_executor.configure_for_champion(champion_id)
 	if camera_rig != null:
 		camera_rig.target = fighter
 		camera_rig.reset_camera()
@@ -101,6 +112,8 @@ func reset_match() -> void:
 	if not in_match:
 		return
 	var dmg_mult: float = float(current_matchup["damage_multiplier"])
+	if ability_executor != null:
+		ability_executor.clear_all()
 	fighter.configure_champion(current_champion_id, dmg_mult)
 	fighter.reset_fighter(arena_manager.get_player_spawn())
 	if fighter.visual_root != null:
@@ -114,6 +127,8 @@ func reset_match() -> void:
 
 
 func return_to_lobby() -> void:
+	if ability_executor != null:
+		ability_executor.clear_all()
 	_enter_lobby_mode()
 	_apply_preview(current_champion_id, current_arena_id)
 
@@ -220,10 +235,30 @@ func _wire_signals() -> void:
 				hud.show_defeat()
 	)
 
+	fighter.damage_blocked.connect(
+		func(reason: String, pos: Vector3) -> void:
+			if vfx != null:
+				var col: Color = Color(0.28, 1.0, 0.64) if reason == "PARRY" else (Color(1.0, 0.86, 0.30) if reason == "BLOCK" else Color(0.62, 0.90, 1.0))
+				vfx.spawn_status_popup(pos, reason, col)
+			if audio != null and reason == "BLOCK":
+				audio.play_sfx(&"ability_parry", -4.0, 0.92)
+	)
+	fighter.ability_requested.connect(
+		func(slot: String) -> void:
+			if in_match and ability_executor != null:
+				ability_executor.trigger_ability(slot)
+	)
+	if ability_executor != null:
+		ability_executor.cooldown_updated.connect(
+			func(slot: String, rem: float, tot: float) -> void:
+				hud.update_ability_cooldown(slot, rem, tot)
+		)
+
 	hud.move_input_changed.connect(func(v: Vector2) -> void: fighter.set_virtual_move(v))
 	hud.attack_requested.connect(func() -> void: if in_match: fighter.trigger_attack())
 	hud.dash_requested.connect(func() -> void: if in_match: fighter.trigger_dash())
 	hud.jump_requested.connect(func() -> void: if in_match: fighter.trigger_jump())
+	hud.ability_requested.connect(func(slot: String) -> void: if in_match and ability_executor != null: ability_executor.trigger_ability(slot))
 	hud.reset_requested.connect(reset_match)
 	hud.lobby_requested.connect(return_to_lobby)
 	hud.audio_toggle_requested.connect(

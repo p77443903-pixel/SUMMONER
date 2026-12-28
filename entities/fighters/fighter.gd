@@ -11,6 +11,8 @@ signal attack_started(attack_type: String)
 signal dash_cooldown_updated(remaining: float, total: float)
 signal hit_landed_on(world_pos: Vector3, damage: float)
 signal damaged_at(world_pos: Vector3, damage: float)
+signal damage_blocked(reason: String, world_pos: Vector3)
+signal counter_triggered(source_position: Vector3)
 
 @export var gravity: float = 28.0
 @export var jump_velocity: float = 11.4
@@ -34,6 +36,28 @@ var affinity_damage_multiplier: float = 1.0
 var is_attacking: bool = false
 var is_dashing: bool = false
 var is_running: bool = false
+
+# Sprint 2 combat status buffs (reused by Player and future AI Rivals).
+var shield_timer: float = 0.0
+var speed_buff_timer: float = 0.0
+var speed_buff_mult: float = 1.0
+var stealth_timer: float = 0.0
+var fire_rate_buff_timer: float = 0.0
+var fire_rate_mult: float = 1.0
+var invuln_timer: float = 0.0
+var counterstance_timer: float = 0.0
+
+var is_stealth: bool:
+	get:
+		return stealth_timer > 0.0
+
+var is_shielded: bool:
+	get:
+		return shield_timer > 0.0
+
+var is_countering: bool:
+	get:
+		return counterstance_timer > 0.0
 
 var _move_intent: Vector2 = Vector2.ZERO # Local/camera-relative normalized intent
 var _facing_yaw: float = 0.0
@@ -65,6 +89,7 @@ var _flash_timer: float = 0.0
 var _anim_time: float = 0.0
 var _last_state_label: String = "READY"
 var _combo_toggle: bool = false
+var _visual_transparency: float = 0.0
 
 var _rig: Dictionary = {}
 var _toon_materials: Array[ShaderMaterial] = []
@@ -78,6 +103,7 @@ func _ready() -> void:
 
 	if hurtbox != null and health_component != null:
 		hurtbox.health_component = health_component
+		hurtbox.guard_callback = _try_guard_incoming_hit
 		hurtbox.hit_received.connect(_on_hit_received)
 
 	if health_component != null:
@@ -193,7 +219,8 @@ func trigger_attack() -> bool:
 
 	is_attacking = true
 	_attack_timer = 0.0
-	_attack_cooldown_timer = _attack_cooldown
+	var rate_div: float = fire_rate_mult if fire_rate_buff_timer > 0.0 else 1.0
+	_attack_cooldown_timer = _attack_cooldown / maxf(0.1, rate_div)
 	_combo_toggle = not _combo_toggle
 
 	if _attack_type == "ranged_rifle":
@@ -209,6 +236,47 @@ func trigger_attack() -> bool:
 	return true
 
 
+func apply_shield(duration: float) -> void:
+	shield_timer = maxf(shield_timer, duration)
+
+
+func apply_speed_buff(mult: float, duration: float) -> void:
+	speed_buff_mult = mult
+	speed_buff_timer = maxf(speed_buff_timer, duration)
+
+
+func apply_stealth(duration: float, alpha_value: float = 0.35) -> void:
+	stealth_timer = maxf(stealth_timer, duration)
+	set_visual_transparency(clampf(1.0 - alpha_value, 0.0, 0.92))
+
+
+func apply_fire_rate_buff(mult: float, duration: float) -> void:
+	fire_rate_mult = mult
+	fire_rate_buff_timer = maxf(fire_rate_buff_timer, duration)
+
+
+func apply_invulnerability(duration: float) -> void:
+	invuln_timer = maxf(invuln_timer, duration)
+
+
+func apply_counterstance(duration: float) -> void:
+	counterstance_timer = maxf(counterstance_timer, duration)
+
+
+func set_visual_transparency(value: float) -> void:
+	_visual_transparency = clampf(value, 0.0, 0.95)
+	if visual_root == null:
+		return
+	_apply_transparency_recursive(visual_root, _visual_transparency)
+
+
+func _apply_transparency_recursive(node: Node, value: float) -> void:
+	if node is MeshInstance3D and node != slash_arc:
+		(node as MeshInstance3D).transparency = value
+	for child: Node in node.get_children():
+		_apply_transparency_recursive(child, value)
+
+
 func reset_fighter(spawn_pos: Vector3) -> void:
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
@@ -222,10 +290,19 @@ func reset_fighter(spawn_pos: Vector3) -> void:
 	_dash_cooldown_timer = 0.0
 	_muzzle_flash_timer = 0.0
 	_flash_timer = 0.0
+	shield_timer = 0.0
+	speed_buff_timer = 0.0
+	speed_buff_mult = 1.0
+	stealth_timer = 0.0
+	fire_rate_buff_timer = 0.0
+	fire_rate_mult = 1.0
+	invuln_timer = 0.0
+	counterstance_timer = 0.0
 	is_attacking = false
 	is_dashing = false
 	is_running = false
 
+	set_visual_transparency(0.0)
 	if attack_hitbox != null:
 		attack_hitbox.set_active(false)
 	if slash_arc != null:
@@ -293,6 +370,25 @@ func _update_timers(delta: float) -> void:
 		if mf != null:
 			mf.visible = _muzzle_flash_timer > 0.0
 
+	if shield_timer > 0.0:
+		shield_timer = maxf(0.0, shield_timer - delta)
+	if speed_buff_timer > 0.0:
+		speed_buff_timer = maxf(0.0, speed_buff_timer - delta)
+		if speed_buff_timer == 0.0:
+			speed_buff_mult = 1.0
+	if stealth_timer > 0.0:
+		stealth_timer = maxf(0.0, stealth_timer - delta)
+		if stealth_timer == 0.0:
+			set_visual_transparency(0.0)
+	if fire_rate_buff_timer > 0.0:
+		fire_rate_buff_timer = maxf(0.0, fire_rate_buff_timer - delta)
+		if fire_rate_buff_timer == 0.0:
+			fire_rate_mult = 1.0
+	if invuln_timer > 0.0:
+		invuln_timer = maxf(0.0, invuln_timer - delta)
+	if counterstance_timer > 0.0:
+		counterstance_timer = maxf(0.0, counterstance_timer - delta)
+
 
 func _update_attack_state(delta: float) -> void:
 	if not is_attacking:
@@ -329,7 +425,8 @@ func _update_movement(delta: float) -> void:
 
 	var move_dir: Vector3 = _get_world_move_direction()
 	is_running = move_dir.length_squared() > 0.01
-	var speed: float = _walk_speed * (0.55 if is_attacking and _attack_type != "ranged_rifle" else 1.0)
+	var buff_mult: float = speed_buff_mult if speed_buff_timer > 0.0 else 1.0
+	var speed: float = _walk_speed * buff_mult * (0.55 if is_attacking and _attack_type != "ranged_rifle" else 1.0)
 	var accel: float = (ground_acceleration if is_running else ground_deceleration) if is_on_floor() else air_acceleration
 	velocity.x = move_toward(velocity.x, move_dir.x * speed, accel * delta)
 	velocity.z = move_toward(velocity.z, move_dir.z * speed, accel * delta)
@@ -434,9 +531,27 @@ func _get_visual_forward() -> Vector3:
 	return Vector3.BACK
 
 
-func _on_hit_received(dmg: float, knockback: Vector3, _source_position: Vector3) -> void:
+func _try_guard_incoming_hit(_dmg: float, source_position: Vector3) -> bool:
 	if is_dashing:
-		return # Brief dash evasion!
+		damage_blocked.emit("EVADE", global_position + Vector3(0.0, 1.2, 0.0))
+		return true
+	if invuln_timer > 0.0:
+		damage_blocked.emit("INVULN", global_position + Vector3(0.0, 1.2, 0.0))
+		return true
+	if counterstance_timer > 0.0:
+		counterstance_timer = 0.0
+		damage_blocked.emit("PARRY", global_position + Vector3(0.0, 1.2, 0.0))
+		counter_triggered.emit(source_position)
+		return true
+	if shield_timer > 0.0:
+		damage_blocked.emit("BLOCK", global_position + Vector3(0.0, 1.2, 0.0))
+		return true
+	return false
+
+
+func _on_hit_received(dmg: float, knockback: Vector3, _source_position: Vector3) -> void:
+	if is_dashing or invuln_timer > 0.0 or shield_timer > 0.0:
+		return
 	_knockback_velocity = knockback * 1.1
 	_flash_timer = 0.16
 	damaged_at.emit(global_position + Vector3(0.0, 1.1, 0.0), dmg)

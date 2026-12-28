@@ -2,6 +2,8 @@ class_name PlayerFighter
 extends Fighter
 ## Thin human-input controller extending Fighter so AI Rival Champions (Sprint 3) share all core combat logic.
 
+signal ability_requested(slot: String)
+
 var camera_yaw: float = 0.0
 var _virtual_move: Vector2 = Vector2.ZERO
 
@@ -15,6 +17,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		trigger_attack()
 	if event.is_action_pressed(&"dash"):
 		trigger_dash()
+	if event.is_action_pressed(&"skill_1"):
+		ability_requested.emit("s1")
+	if event.is_action_pressed(&"skill_2"):
+		ability_requested.emit("s2")
+	if event.is_action_pressed(&"skill_ult"):
+		ability_requested.emit("ult")
 
 
 func set_virtual_move(input_vec: Vector2) -> void:

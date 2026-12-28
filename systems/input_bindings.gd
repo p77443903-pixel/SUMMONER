@@ -21,6 +21,9 @@ func ensure_actions() -> void:
 	_add_key_action(&"reset_arena", [KEY_R])
 	_add_key_action(&"interact", [KEY_X, KEY_ENTER])
 	_add_key_action(&"dash", [KEY_SHIFT, KEY_K])
+	_add_key_action(&"skill_1", [KEY_1, KEY_U])
+	_add_key_action(&"skill_2", [KEY_2, KEY_I])
+	_add_key_action(&"skill_ult", [KEY_3, KEY_O])
 
 
 func _add_key_action(action_name: StringName, keycodes: Array[int]) -> void:

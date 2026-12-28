@@ -1,5 +1,17 @@
 # SUMMONER: Worlds Collide — Progress Log
 
+## 2026-12-28 — Session 5: Sprint 2 — Full Champion Ability Kits, Camera Fix & Lobby Polish (`v0.5.0`)
+- Registered all **15 signature Champion abilities** (`S1`, `S2`, `ULT`) in `data/champion_registry.gd` (`Aurelius`, `Vesper`, `Kurogane`, `Vance`, `Renji`).
+- Built modular **`AbilityExecutor`** (`systems/ability_executor.gd`) executing all 15 abilities with GL-Compatibility 3D VFX, persistent traps/decoys/fog zones, camera shake, WeakRef tween cleanup (zero freed-lambda errors), and Affinity damage scaling.
+- Extended **`Fighter`** (`entities/fighters/fighter.gd`), **`Hurtbox`** (`guard_callback`), and **`SentinelEnemy`** (`entities/enemies/sentinel/sentinel_enemy.gd`) with clean reusable status hooks: shield dome block, parry counterstance, brief invulnerability, speed buffs, stealth/semi-transparency, fire-rate doubling, stun, slow, poison DoT, stealth lose-aggro, and decoy targeting.
+- Synthesized **7 new procedural ability SFX WAVs** via `tools/generate_ability_sfx.py` (`ability_slam`, `ability_shield`, `ability_beam`, `ability_pulse`, `ability_explosion`, `ability_dash_slash`, `ability_parry`) → `AudioManager` now loads **16 SFX**.
+- Built circular **`SkillButton`** (`ui/skill_button.gd`) with live radial sweep overlay, numeric cooldown countdown, ready glow pulse, and outlined slot/name labels; placed `S1`, `S2`, `ULT` cleanly in a thumb-friendly arc around `ATK`/`DASH`/`JUMP` in `BattleHUD` (plus desktop test keys `1`/`U`, `2`/`I`, `3`/`O`).
+- Added explicit raycast **camera anti-clipping solver** + `trigger_shake()` in `ThirdPersonCamera` (`scenes/camera/third_person_camera.gd`). Fixed a `SpringArm3D` child-position override issue caught during visual inspection (`spring_arm.spring_length = current_distance`, `camera.position = Vector3.ZERO`).
+- Polished `SummonGateLobby`: removed the internal Sprint 4 dev note from the Arena header (`B. CHOOSE YOUR ARENA`) and displayed each selected Champion's `S1`, `S2`, and `ULT` names in the info bar.
+- Verified **`25/25`** Sprint 1 regression tests + **`47/47`** Sprint 2 automated tests (**`72/72` passing**, zero script/lambda errors) and visually inspected all 5 OpenGL 3 renders (`s2_lobby.png`, `s2_aurelius_skills.png`, `s2_vesper_domain.png`, `s2_vance_artillery.png`, `s2_renji_dragon.png`).
+
+---
+
 ## 2026-12-28 — Session 4: Sprint 1 Foundation — 5-Champion × 5-Arena Architecture (`v0.4.0`)
 - Refactored main game flow from solo shard/seal exploration into **SUMMONER: Worlds Collide** (3D Action RPG / PvPvE Arena foundation).
 - Created modular data registries:

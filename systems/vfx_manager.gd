@@ -51,6 +51,29 @@ func spawn_damage_number(world_pos: Vector3, amount: float, is_enemy_hit: bool =
 	)
 
 
+func spawn_status_popup(world_pos: Vector3, text_label: String, color: Color = Color(1.0, 0.90, 0.36)) -> void:
+	var label := Label3D.new()
+	label.text = text_label
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.font_size = 46
+	label.outline_size = 8
+	label.modulate = color
+	label.outline_modulate = Color(0.06, 0.06, 0.12, 1.0)
+	label.pixel_size = 0.011
+	add_child(label)
+	label.global_position = world_pos + Vector3(0.0, 1.35, 0.0)
+
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(label, "global_position:y", label.global_position.y + 1.05, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(label, "modulate:a", 0.0, 0.55).set_delay(0.16)
+	tw.chain().tween_callback(func() -> void:
+		if is_instance_valid(label):
+			label.queue_free()
+	)
+
+
 func _spawn_burst(world_pos: Vector3, color: Color, amount: int, speed: float, lifetime: float, size: float) -> void:
 	_spawned_bursts += 1
 	var p := CPUParticles3D.new()

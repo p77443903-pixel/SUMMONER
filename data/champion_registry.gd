@@ -38,6 +38,32 @@ const CHAMPIONS: Dictionary = {
 		"hair_color": Color(0.98, 0.84, 0.42),
 		"weapon_color": Color(1.0, 0.78, 0.20),
 		"slash_color": Color(1.0, 0.84, 0.28, 0.88),
+		"abilities": {
+			"s1": {
+				"id": "heavenly_smite",
+				"name": "Heavenly Smite",
+				"short_name": "SMITE",
+				"icon": "⚡",
+				"cooldown": 6.0,
+				"color": Color(1.0, 0.82, 0.24),
+			},
+			"s2": {
+				"id": "guardian_bulwark",
+				"name": "Guardian Bulwark",
+				"short_name": "BULWARK",
+				"icon": "🛡",
+				"cooldown": 8.0,
+				"color": Color(1.0, 0.90, 0.45),
+			},
+			"ult": {
+				"id": "wrath_of_heavens",
+				"name": "Wrath of Heavens",
+				"short_name": "WRATH",
+				"icon": "☀",
+				"cooldown": 18.0,
+				"color": Color(1.0, 0.74, 0.16),
+			},
+		},
 	},
 	"vesper": {
 		"id": "vesper",
@@ -71,6 +97,32 @@ const CHAMPIONS: Dictionary = {
 		"hair_color": Color(0.72, 0.56, 0.96),
 		"weapon_color": Color(0.76, 0.36, 1.0),
 		"slash_color": Color(0.72, 0.36, 1.0, 0.88),
+		"abilities": {
+			"s1": {
+				"id": "curse_tether",
+				"name": "Curse Tether",
+				"short_name": "TETHER",
+				"icon": "☽",
+				"cooldown": 6.0,
+				"color": Color(0.76, 0.36, 1.0),
+			},
+			"s2": {
+				"id": "haunting_illusion",
+				"name": "Haunting Illusion",
+				"short_name": "ILLUSION",
+				"icon": "◈",
+				"cooldown": 9.0,
+				"color": Color(0.32, 0.94, 0.88),
+			},
+			"ult": {
+				"id": "nether_realm_domain",
+				"name": "Nether Realm Domain",
+				"short_name": "DOMAIN",
+				"icon": "✦",
+				"cooldown": 18.0,
+				"color": Color(0.62, 0.22, 0.96),
+			},
+		},
 	},
 	"kurogane": {
 		"id": "kurogane",
@@ -104,6 +156,32 @@ const CHAMPIONS: Dictionary = {
 		"hair_color": Color(0.08, 0.09, 0.14),
 		"weapon_color": Color(0.26, 1.0, 0.44),
 		"slash_color": Color(0.26, 1.0, 0.46, 0.90),
+		"abilities": {
+			"s1": {
+				"id": "smoke_bomb",
+				"name": "Smoke Bomb",
+				"short_name": "SMOKE",
+				"icon": "☁",
+				"cooldown": 7.0,
+				"color": Color(0.42, 0.56, 0.66),
+			},
+			"s2": {
+				"id": "trap_wire",
+				"name": "Trap Wire",
+				"short_name": "TRAP",
+				"icon": "⛨",
+				"cooldown": 8.0,
+				"color": Color(0.28, 1.0, 0.46),
+			},
+			"ult": {
+				"id": "executioners_blitz",
+				"name": "Executioner's Blitz",
+				"short_name": "BLITZ",
+				"icon": "⚔",
+				"cooldown": 16.0,
+				"color": Color(0.18, 1.0, 0.52),
+			},
+		},
 	},
 	"vance": {
 		"id": "vance",
@@ -139,6 +217,32 @@ const CHAMPIONS: Dictionary = {
 		"hair_color": Color(0.22, 0.16, 0.12),
 		"weapon_color": Color(0.26, 0.28, 0.32),
 		"slash_color": Color(1.0, 0.78, 0.28, 0.95),
+		"abilities": {
+			"s1": {
+				"id": "frag_grenade",
+				"name": "Frag Grenade",
+				"short_name": "FRAG",
+				"icon": "✹",
+				"cooldown": 6.0,
+				"color": Color(1.0, 0.54, 0.18),
+			},
+			"s2": {
+				"id": "resupply_box",
+				"name": "Resupply Box",
+				"short_name": "SUPPLY",
+				"icon": "✚",
+				"cooldown": 10.0,
+				"color": Color(0.32, 0.94, 0.52),
+			},
+			"ult": {
+				"id": "artillery_strike",
+				"name": "Artillery Strike",
+				"short_name": "STRIKE",
+				"icon": "☄",
+				"cooldown": 18.0,
+				"color": Color(1.0, 0.30, 0.22),
+			},
+		},
 	},
 	"renji": {
 		"id": "renji",
@@ -172,6 +276,32 @@ const CHAMPIONS: Dictionary = {
 		"hair_color": Color(0.12, 0.12, 0.16),
 		"weapon_color": Color(0.20, 0.84, 0.56),
 		"slash_color": Color(0.24, 0.94, 0.62, 0.88),
+		"abilities": {
+			"s1": {
+				"id": "palm_blast",
+				"name": "Palm Blast",
+				"short_name": "PALM",
+				"icon": "≋",
+				"cooldown": 5.0,
+				"color": Color(0.24, 0.96, 0.64),
+			},
+			"s2": {
+				"id": "counterstance",
+				"name": "Counterstance",
+				"short_name": "PARRY",
+				"icon": "◎",
+				"cooldown": 7.0,
+				"color": Color(0.94, 0.80, 0.28),
+			},
+			"ult": {
+				"id": "dragon_ascension",
+				"name": "Dragon Ascension",
+				"short_name": "DRAGON",
+				"icon": "龍",
+				"cooldown": 16.0,
+				"color": Color(1.0, 0.34, 0.36),
+			},
+		},
 	},
 }
 
@@ -184,6 +314,18 @@ static func get_champion(champion_id: String) -> Dictionary:
 	if CHAMPIONS.has(champion_id):
 		return CHAMPIONS[champion_id] as Dictionary
 	return CHAMPIONS["aurelius"] as Dictionary
+
+
+static func get_abilities(champion_id: String) -> Dictionary:
+	var champ: Dictionary = get_champion(champion_id)
+	return champ.get("abilities", {}) as Dictionary
+
+
+static func get_ability(champion_id: String, slot: String) -> Dictionary:
+	var abilities: Dictionary = get_abilities(champion_id)
+	if abilities.has(slot):
+		return abilities[slot] as Dictionary
+	return {}
 
 
 static func get_matchup_info(champion_id: String, arena_id: String) -> Dictionary:

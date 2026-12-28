@@ -14,9 +14,16 @@ const SFX_PATHS: Dictionary = {
 	&"discovery_chime": "res://assets/audio/discovery_chime.wav",
 	&"gate_unseal": "res://assets/audio/gate_unseal.wav",
 	&"enemy_telegraph": "res://assets/audio/enemy_telegraph.wav",
+	&"ability_slam": "res://assets/audio/ability_slam.wav",
+	&"ability_shield": "res://assets/audio/ability_shield.wav",
+	&"ability_beam": "res://assets/audio/ability_beam.wav",
+	&"ability_pulse": "res://assets/audio/ability_pulse.wav",
+	&"ability_explosion": "res://assets/audio/ability_explosion.wav",
+	&"ability_dash_slash": "res://assets/audio/ability_dash_slash.wav",
+	&"ability_parry": "res://assets/audio/ability_parry.wav",
 }
 
-const POOL_SIZE := 6
+const POOL_SIZE := 8
 
 var is_muted: bool = false
 var _streams: Dictionary = {}

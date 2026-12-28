@@ -44,8 +44,17 @@ signal damaged_at(world_pos: Vector3, damage: float)
 
 var current_state: AIState = AIState.IDLE
 var target: Node3D
+var override_target: Node3D = null
 var anim_player: AnimationPlayer = null
 var mob_display_name: String = "SENTINEL"
+
+var is_stunned: bool:
+	get:
+		return _stun_timer > 0.0
+
+var is_slowed: bool:
+	get:
+		return _slow_timer > 0.0
 
 var _state_timer: float = 0.0
 var _knockback_velocity: Vector3 = Vector3.ZERO
@@ -55,6 +64,15 @@ var _last_anim_name: String = ""
 var _base_core_color: Color = Color(0.95, 0.22, 0.35, 1.0)
 var _toon_materials: Array[ShaderMaterial] = []
 var _core_material: ShaderMaterial = null
+
+var _stun_timer: float = 0.0
+var _slow_timer: float = 0.0
+var _slow_mult: float = 1.0
+var _override_target_timer: float = 0.0
+var _poison_timer: float = 0.0
+var _poison_interval: float = 0.5
+var _poison_ticks: int = 0
+var _poison_tick_dmg: float = 0.0
 
 
 func _ready() -> void:
@@ -106,6 +124,8 @@ func set_target(new_target: Node3D) -> void:
 
 
 func get_state_name() -> String:
+	if is_stunned and current_state != AIState.DEAD:
+		return "STUNNED"
 	match current_state:
 		AIState.IDLE:
 			return "IDLE"
@@ -124,6 +144,64 @@ func get_state_name() -> String:
 	return "IDLE"
 
 
+func apply_stun(duration: float) -> void:
+	if current_state == AIState.DEAD:
+		return
+	_stun_timer = maxf(_stun_timer, duration)
+	if attack_hitbox != null:
+		attack_hitbox.set_active(false)
+	if telegraph_ring != null:
+		telegraph_ring.visible = false
+	_set_core_glow(Color(1.0, 0.90, 0.25, 1.0), 3.6)
+	_set_state(AIState.STAGGER)
+	ai_state_changed.emit("STUNNED")
+
+
+func apply_slow(speed_mult: float, duration: float) -> void:
+	if current_state == AIState.DEAD:
+		return
+	_slow_mult = minf(_slow_mult, speed_mult) if _slow_timer > 0.0 else speed_mult
+	_slow_timer = maxf(_slow_timer, duration)
+
+
+func apply_poison(tick_damage: float, ticks: int, interval: float = 0.5) -> void:
+	if current_state == AIState.DEAD:
+		return
+	_poison_tick_dmg = tick_damage
+	_poison_ticks = maxi(_poison_ticks, ticks)
+	_poison_interval = maxf(0.15, interval)
+	_poison_timer = _poison_interval
+
+
+func lose_aggro() -> void:
+	if current_state == AIState.DEAD:
+		return
+	override_target = null
+	_override_target_timer = 0.0
+	if current_state in [AIState.CHASE, AIState.TELEGRAPH, AIState.ATTACK, AIState.RECOVER]:
+		_set_state(AIState.IDLE)
+
+
+func set_override_target(decoy: Node3D, duration: float) -> void:
+	if current_state == AIState.DEAD:
+		return
+	override_target = decoy
+	_override_target_timer = duration
+	if current_state == AIState.IDLE:
+		_set_state(AIState.CHASE)
+
+
+func clear_statuses() -> void:
+	_stun_timer = 0.0
+	_slow_timer = 0.0
+	_slow_mult = 1.0
+	override_target = null
+	_override_target_timer = 0.0
+	_poison_timer = 0.0
+	_poison_ticks = 0
+	_poison_tick_dmg = 0.0
+
+
 func reset_enemy(spawn_position: Vector3) -> void:
 	_spawn_position = spawn_position
 	global_position = spawn_position
@@ -131,6 +209,7 @@ func reset_enemy(spawn_position: Vector3) -> void:
 	_knockback_velocity = Vector3.ZERO
 	_state_timer = 0.0
 	_flash_timer = 0.0
+	clear_statuses()
 
 	if body_collision != null:
 		body_collision.set_deferred("disabled", false)
@@ -149,7 +228,7 @@ func reset_enemy(spawn_position: Vector3) -> void:
 		health_component.reset_health()
 
 	_update_flash_shader(0.0)
-	_set_core_glow(Color(0.95, 0.22, 0.35, 1.0), 1.6)
+	_set_core_glow(_base_core_color, 1.6)
 	_set_state(AIState.IDLE)
 
 
@@ -163,15 +242,27 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
+	_update_statuses(delta)
+
+	if _stun_timer > 0.0:
+		velocity.x = move_toward(velocity.x, 0.0, chase_acceleration * delta)
+		velocity.z = move_toward(velocity.z, 0.0, chase_acceleration * delta)
+		velocity.x += _knockback_velocity.x * delta * 8.5
+		velocity.z += _knockback_velocity.z * delta * 8.5
+		_knockback_velocity = _knockback_velocity.move_toward(Vector3.ZERO, knockback_decay * delta)
+		move_and_slide()
+		return
+
 	_state_timer += delta
 	var dist_to_target: float = _get_distance_to_target()
 	var target_alive: bool = _is_target_alive()
+	var eff_speed: float = move_speed * (_slow_mult if _slow_timer > 0.0 else 1.0)
 
 	match current_state:
 		AIState.IDLE:
 			velocity.x = move_toward(velocity.x, 0.0, chase_acceleration * delta)
 			velocity.z = move_toward(velocity.z, 0.0, chase_acceleration * delta)
-			_set_core_glow(Color(0.95, 0.22, 0.35, 1.0), 1.5)
+			_set_core_glow(_base_core_color, 1.5)
 			if target_alive and dist_to_target <= aggro_range:
 				_set_state(AIState.CHASE)
 
@@ -182,8 +273,8 @@ func _physics_process(delta: float) -> void:
 				_set_state(AIState.TELEGRAPH)
 			else:
 				var dir: Vector3 = _get_direction_to_target()
-				velocity.x = move_toward(velocity.x, dir.x * move_speed, chase_acceleration * delta)
-				velocity.z = move_toward(velocity.z, dir.z * move_speed, chase_acceleration * delta)
+				velocity.x = move_toward(velocity.x, dir.x * eff_speed, chase_acceleration * delta)
+				velocity.z = move_toward(velocity.z, dir.z * eff_speed, chase_acceleration * delta)
 				_face_direction(dir, delta)
 
 		AIState.TELEGRAPH:
@@ -214,7 +305,7 @@ func _physics_process(delta: float) -> void:
 		AIState.RECOVER:
 			velocity.x = move_toward(velocity.x, 0.0, chase_acceleration * delta)
 			velocity.z = move_toward(velocity.z, 0.0, chase_acceleration * delta)
-			_set_core_glow(Color(0.85, 0.2, 0.35, 1.0), 1.3)
+			_set_core_glow(_base_core_color.darkened(0.18), 1.3)
 			if _state_timer >= recover_duration:
 				if target_alive and dist_to_target <= aggro_range:
 					_set_state(AIState.CHASE)
@@ -235,6 +326,28 @@ func _physics_process(delta: float) -> void:
 	_knockback_velocity = _knockback_velocity.move_toward(Vector3.ZERO, knockback_decay * delta)
 
 	move_and_slide()
+
+
+func _update_statuses(delta: float) -> void:
+	if _stun_timer > 0.0:
+		_stun_timer = maxf(0.0, _stun_timer - delta)
+		if _stun_timer == 0.0:
+			_set_core_glow(_base_core_color, 1.5)
+	if _slow_timer > 0.0:
+		_slow_timer = maxf(0.0, _slow_timer - delta)
+		if _slow_timer == 0.0:
+			_slow_mult = 1.0
+	if _override_target_timer > 0.0:
+		_override_target_timer = maxf(0.0, _override_target_timer - delta)
+		if _override_target_timer == 0.0 or override_target == null or not is_instance_valid(override_target):
+			override_target = null
+	if _poison_ticks > 0:
+		_poison_timer -= delta
+		if _poison_timer <= 0.0:
+			_poison_timer = _poison_interval
+			_poison_ticks -= 1
+			if hurtbox != null:
+				hurtbox.receive_hit(_poison_tick_dmg, 0.0, global_position)
 
 
 func _set_state(next_state: AIState) -> void:
@@ -281,31 +394,44 @@ func _apply_gravity(delta: float) -> void:
 		velocity.y = -0.1
 
 
+func _get_active_target() -> Node3D:
+	if override_target != null and is_instance_valid(override_target):
+		return override_target
+	return target
+
+
 func _get_distance_to_target() -> float:
-	if target == null:
+	var t: Node3D = _get_active_target()
+	if t == null:
 		return INF
-	var delta_pos: Vector3 = target.global_position - global_position
+	var delta_pos: Vector3 = t.global_position - global_position
 	delta_pos.y = 0.0
 	return delta_pos.length()
 
 
 func _get_direction_to_target() -> Vector3:
-	if target == null:
+	var t: Node3D = _get_active_target()
+	if t == null:
 		return Vector3.ZERO
-	var dir: Vector3 = target.global_position - global_position
+	var dir: Vector3 = t.global_position - global_position
 	dir.y = 0.0
 	return dir.normalized() if dir.length_squared() > 0.0001 else Vector3.ZERO
 
 
 func _is_target_alive() -> bool:
-	if target == null or not is_instance_valid(target):
+	var t: Node3D = _get_active_target()
+	if t == null or not is_instance_valid(t):
 		return false
-	if target is Fighter:
-		var fighter := target as Fighter
+	if t == override_target:
+		return true
+	if t is Fighter:
+		var fighter := t as Fighter
+		if fighter.is_stealth:
+			return false
 		if fighter.health_component != null:
 			return not fighter.health_component.is_dead
-	if target is PlayerController:
-		var player := target as PlayerController
+	if t is PlayerController:
+		var player := t as PlayerController
 		if player.health_component != null:
 			return not player.health_component.is_dead
 	return true

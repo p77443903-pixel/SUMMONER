@@ -9,11 +9,14 @@
 - [x] 3 realm-themed enemy mobs per arena using telegraphed red-ring AI FSM + **`REALM CONQUERED`** victory modal
 - [x] Verified `25/25` automated tests, 7 OpenGL renders, and manifest-fixed Android debug APK
 
-## Sprint 2 — Active Skills & Ultimates (Next)
-- [ ] Populate the 3 reserved right-side skill slots (Skill 1, Skill 2, Ultimate) per Champion
-- [ ] Distinct signature VFX/audio/cooldowns for Aurelius, Vesper, Kurogane, Vance, and Renji
+## Sprint 2 — Active Skills & Ultimates (Completed — `v0.5.0`)
+- [x] Populated the 3 reserved right-side skill slots (`S1`, `S2`, `ULT`) with radial cooldown `SkillButton` widgets for all 5 Champions
+- [x] Implemented all 15 signature abilities with distinct 3D VFX, 7 new procedural SFX WAVs (16 total), cooldowns, and reusable status hooks (`AbilityExecutor`)
+- [x] Fixed third-person camera clipping via explicit raycast pull-in + added `trigger_shake()`
+- [x] Polished `SummonGateLobby` (clean `B. CHOOSE YOUR ARENA` header + S1/S2/ULT names in info bar)
+- [x] Verified `25/25` Sprint 1 + `47/47` Sprint 2 automated tests and inspected 5 OpenGL renders
 
-## Sprint 3 — AI Rival Champions & Shrinking Zone
+## Sprint 3 — AI Rival Champions & Shrinking Zone (Next)
 - [ ] AI Rival Champions reusing the shared `Fighter` controller (PvPvE skirmishes!)
 - [ ] Dynamic shrinking dimensional safe zone ring + elimination feed
 

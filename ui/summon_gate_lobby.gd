@@ -132,7 +132,7 @@ func _build_ui() -> void:
 
 	# Section B: Choose Your Arena.
 	var sec_b_lbl := Label.new()
-	sec_b_lbl.text = "B. CHOOSE YOUR ARENA   (6th Sub-Dimension Reserved: Hell Realm — Sprint 4)"
+	sec_b_lbl.text = "B. CHOOSE YOUR ARENA"
 	sec_b_lbl.add_theme_font_size_override("font_size", 13)
 	sec_b_lbl.add_theme_color_override("font_color", Color(0.62, 0.88, 1.0))
 	main_vbox.add_child(sec_b_lbl)
@@ -225,11 +225,17 @@ func _refresh_selection_ui() -> void:
 
 	var cd: Dictionary = ChampionRegistry.get_champion(selected_champion_id)
 	if _champ_detail_label != null:
-		_champ_detail_label.text = "HP: %d   •   Speed: %s   •   Weapon: %s   •   Attack: %s" % [
+		var ab: Dictionary = cd.get("abilities", {}) as Dictionary
+		var s1_name: String = (ab.get("s1", {}) as Dictionary).get("name", "S1") as String
+		var s2_name: String = (ab.get("s2", {}) as Dictionary).get("name", "S2") as String
+		var ult_name: String = (ab.get("ult", {}) as Dictionary).get("name", "ULT") as String
+		_champ_detail_label.text = "HP: %d  •  Speed: %s  •  Weapon: %s\nS1: %s   •   S2: %s   •   ULT: %s" % [
 			int(cd["max_hp"]),
 			cd["speed_label"] as String,
 			cd["weapon_name"] as String,
-			cd["attack_summary"] as String,
+			s1_name,
+			s2_name,
+			ult_name,
 		]
 
 	var info: Dictionary = ChampionRegistry.get_matchup_info(selected_champion_id, selected_arena_id)

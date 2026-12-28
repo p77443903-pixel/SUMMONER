@@ -117,7 +117,7 @@ corner_radius_top_right = 48
 corner_radius_bottom_right = 48
 corner_radius_bottom_left = 48
 
-[node name="HUD" type="CanvasLayer" node_paths=PackedStringArray("player_hp_bar", "player_hp_label", "player_state_label", "region_label", "coords_label", "progress_label", "enemy_panel", "enemy_hp_bar", "enemy_hp_label", "enemy_state_label", "minimap", "toast_panel", "toast_label", "joystick", "run_button", "jump_button", "attack_button", "interact_button", "reset_button", "respawn_button", "gfx_button", "result_banner", "result_title_label", "result_retry_button")]
+[node name="HUD" type="CanvasLayer" node_paths=PackedStringArray("player_hp_bar", "player_hp_label", "player_state_label", "region_label", "coords_label", "progress_label", "enemy_panel", "enemy_hp_bar", "enemy_hp_label", "enemy_state_label", "minimap", "toast_panel", "toast_label", "joystick", "run_button", "jump_button", "attack_button", "interact_button", "reset_button", "respawn_button", "gfx_button", "audio_button", "result_banner", "result_title_label", "result_retry_button")]
 script = ExtResource("1_hud")
 player_hp_bar = NodePath("Root/TopLeft/VBox/PlayerHPBar")
 player_hp_label = NodePath("Root/TopLeft/VBox/TopRow/PlayerHPLabel")
@@ -140,6 +140,7 @@ interact_button = NodePath("Root/ActionCluster/InteractButton")
 reset_button = NodePath("Root/TopRight/UtilityRow/ResetButton")
 respawn_button = NodePath("Root/TopRight/UtilityRow/RespawnButton")
 gfx_button = NodePath("Root/TopRight/UtilityRow/GfxButton")
+audio_button = NodePath("Root/TopRight/UtilityRow/AudioButton")
 result_banner = NodePath("Root/ResultBanner")
 result_title_label = NodePath("Root/ResultBanner/VBox/ResultTitle")
 result_retry_button = NodePath("Root/ResultBanner/VBox/RetryButton")
@@ -296,7 +297,7 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -254.0
+offset_left = -336.0
 offset_top = 14.0
 offset_right = -16.0
 offset_bottom = 200.0
@@ -308,6 +309,16 @@ alignment = 1
 layout_mode = 2
 theme_override_constants/separation = 6
 alignment = 2
+
+[node name="AudioButton" type="Button" parent="Root/TopRight/UtilityRow"]
+custom_minimum_size = Vector2(72, 34)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.90, 0.72, 1)
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("Style_btn")
+theme_override_styles/hover = SubResource("Style_btn")
+theme_override_styles/pressed = SubResource("Style_btn_pressed")
+text = "SFX: ON"
 
 [node name="GfxButton" type="Button" parent="Root/TopRight/UtilityRow"]
 custom_minimum_size = Vector2(78, 34)

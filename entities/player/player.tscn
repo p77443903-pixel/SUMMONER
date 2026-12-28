@@ -1,10 +1,10 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://entities/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://components/health_component.gd" id="2_health"]
 [ext_resource type="Script" path="res://components/hitbox_hurtbox/hurtbox.gd" id="3_hurtbox"]
 [ext_resource type="Script" path="res://components/hitbox_hurtbox/hitbox.gd" id="4_hitbox"]
-[ext_resource type="Shader" path="res://assets/shaders/toon_cel.gdshader" id="5_toon"]
+[ext_resource type="PackedScene" path="res://assets/models/summoner.glb" id="5_model"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.42
@@ -15,111 +15,27 @@ radius = 0.48
 height = 1.9
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_attack"]
-size = Vector3(2.1, 1.3, 2.2)
-
-[sub_resource type="ShaderMaterial" id="Mat_tunic"]
-shader = ExtResource("5_toon")
-shader_parameter/albedo_color = Color(0.18, 0.25, 0.58, 1)
-shader_parameter/shadow_tint = Color(0.38, 0.40, 0.68, 1)
-shader_parameter/rim_color = Color(0.75, 0.92, 1, 1)
-shader_parameter/rim_strength = 0.65
-
-[sub_resource type="ShaderMaterial" id="Mat_gold"]
-shader = ExtResource("5_toon")
-shader_parameter/albedo_color = Color(0.95, 0.78, 0.34, 1)
-shader_parameter/shadow_tint = Color(0.62, 0.45, 0.22, 1)
-shader_parameter/rim_color = Color(1, 0.96, 0.75, 1)
-shader_parameter/emission_color = Color(0.95, 0.72, 0.22, 1)
-shader_parameter/emission_energy = 0.15
-
-[sub_resource type="ShaderMaterial" id="Mat_skin"]
-shader = ExtResource("5_toon")
-shader_parameter/albedo_color = Color(0.98, 0.85, 0.76, 1)
-shader_parameter/shadow_tint = Color(0.84, 0.64, 0.60, 1)
-shader_parameter/rim_strength = 0.35
-
-[sub_resource type="ShaderMaterial" id="Mat_hair"]
-shader = ExtResource("5_toon")
-shader_parameter/albedo_color = Color(0.11, 0.14, 0.28, 1)
-shader_parameter/shadow_tint = Color(0.30, 0.32, 0.56, 1)
-shader_parameter/rim_color = Color(0.62, 0.86, 1, 1)
-shader_parameter/rim_strength = 0.75
-
-[sub_resource type="ShaderMaterial" id="Mat_scarf"]
-shader = ExtResource("5_toon")
-shader_parameter/albedo_color = Color(0.32, 0.82, 0.98, 1)
-shader_parameter/shadow_tint = Color(0.36, 0.58, 0.84, 1)
-shader_parameter/rim_color = Color(1, 1, 1, 1)
-shader_parameter/emission_color = Color(0.28, 0.82, 1, 1)
-shader_parameter/emission_energy = 0.35
-
-[sub_resource type="ShaderMaterial" id="Mat_blade"]
-shader = ExtResource("5_toon")
-shader_parameter/albedo_color = Color(0.66, 0.96, 1, 1)
-shader_parameter/emission_color = Color(0.32, 0.88, 1, 1)
-shader_parameter/emission_energy = 1.9
-shader_parameter/rim_strength = 1.0
+size = Vector3(2.2, 1.4, 2.3)
 
 [sub_resource type="StandardMaterial3D" id="Mat_slash_arc"]
 transparency = 1
 cull_mode = 2
 shading_mode = 0
-albedo_color = Color(0.45, 0.92, 1, 0.82)
-
-[sub_resource type="CylinderMesh" id="Mesh_torso"]
-top_radius = 0.24
-bottom_radius = 0.30
-height = 0.68
-radial_segments = 12
-
-[sub_resource type="CylinderMesh" id="Mesh_coat_hem"]
-top_radius = 0.28
-bottom_radius = 0.44
-height = 0.46
-radial_segments = 12
-
-[sub_resource type="SphereMesh" id="Mesh_head"]
-radius = 0.27
-height = 0.54
-radial_segments = 16
-rings = 10
-
-[sub_resource type="PrismMesh" id="Mesh_hair_spike"]
-size = Vector3(0.26, 0.34, 0.24)
-
-[sub_resource type="BoxMesh" id="Mesh_scarf"]
-size = Vector3(0.26, 0.72, 0.08)
-
-[sub_resource type="BoxMesh" id="Mesh_limb"]
-size = Vector3(0.16, 0.56, 0.16)
-
-[sub_resource type="BoxMesh" id="Mesh_eyes"]
-size = Vector3(0.30, 0.08, 0.06)
-
-[sub_resource type="BoxMesh" id="Mesh_blade"]
-size = Vector3(0.08, 1.38, 0.16)
-
-[sub_resource type="BoxMesh" id="Mesh_hilt"]
-size = Vector3(0.36, 0.08, 0.14)
+albedo_color = Color(0.45, 0.94, 1, 0.86)
 
 [sub_resource type="TorusMesh" id="Mesh_slash_arc"]
 inner_radius = 1.15
-outer_radius = 1.72
-rings = 18
+outer_radius = 1.78
+rings = 20
 ring_segments = 6
 
-[node name="Player" type="CharacterBody3D" node_paths=PackedStringArray("visual_root", "weapon_pivot", "slash_arc", "left_arm_pivot", "right_arm_pivot", "left_leg_pivot", "right_leg_pivot", "scarf_pivot", "health_component", "hurtbox", "attack_hitbox")]
+[node name="Player" type="CharacterBody3D" node_paths=PackedStringArray("visual_root", "model_root", "slash_arc", "health_component", "hurtbox", "attack_hitbox")]
 collision_layer = 2
 collision_mask = 5
 script = ExtResource("1_player")
 visual_root = NodePath("VisualRoot")
-weapon_pivot = NodePath("VisualRoot/RightArmPivot/WeaponPivot")
+model_root = NodePath("VisualRoot/SummonerModel")
 slash_arc = NodePath("VisualRoot/SlashArc")
-left_arm_pivot = NodePath("VisualRoot/LeftArmPivot")
-right_arm_pivot = NodePath("VisualRoot/RightArmPivot")
-left_leg_pivot = NodePath("VisualRoot/LeftLegPivot")
-right_leg_pivot = NodePath("VisualRoot/RightLegPivot")
-scarf_pivot = NodePath("VisualRoot/ScarfPivot")
 health_component = NodePath("HealthComponent")
 hurtbox = NodePath("Hurtbox")
 attack_hitbox = NodePath("VisualRoot/AttackHitbox")
@@ -145,112 +61,16 @@ shape = SubResource("CapsuleShape3D_hurtbox")
 
 [node name="VisualRoot" type="Node3D" parent="."]
 
-[node name="Torso" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.06, 0)
-material_override = SubResource("Mat_tunic")
-mesh = SubResource("Mesh_torso")
-
-[node name="CoatHem" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.64, 0)
-material_override = SubResource("Mat_tunic")
-mesh = SubResource("Mesh_coat_hem")
-
-[node name="GoldSash" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1.06, 0, 0, 0, 0.22, 0, 0, 0, 1.06, 0, 0.84, 0)
-material_override = SubResource("Mat_gold")
-mesh = SubResource("Mesh_torso")
-
-[node name="Head" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
-material_override = SubResource("Mat_skin")
-mesh = SubResource("Mesh_head")
-
-[node name="Eyes" type="MeshInstance3D" parent="VisualRoot/Head"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0.24)
-material_override = SubResource("Mat_blade")
-mesh = SubResource("Mesh_eyes")
-
-[node name="HairCrown" type="MeshInstance3D" parent="VisualRoot/Head"]
-transform = Transform3D(1.14, 0, 0, 0, 1.02, 0, 0, 0, 1.14, 0, 0.08, -0.05)
-material_override = SubResource("Mat_hair")
-mesh = SubResource("Mesh_head")
-
-[node name="HairSpikeL" type="MeshInstance3D" parent="VisualRoot/Head"]
-transform = Transform3D(0.76, 0.25, 0.16, -0.22, 0.82, -0.35, -0.20, 0.30, 0.82, -0.14, 0.22, -0.14)
-material_override = SubResource("Mat_hair")
-mesh = SubResource("Mesh_hair_spike")
-
-[node name="HairSpikeR" type="MeshInstance3D" parent="VisualRoot/Head"]
-transform = Transform3D(0.76, -0.25, -0.16, 0.22, 0.82, -0.35, 0.20, 0.30, 0.82, 0.14, 0.22, -0.14)
-material_override = SubResource("Mat_hair")
-mesh = SubResource("Mesh_hair_spike")
-
-[node name="HairSpikeBack" type="MeshInstance3D" parent="VisualRoot/Head"]
-transform = Transform3D(1.1, 0, 0, 0, 0.65, 0.76, 0, -0.76, 0.65, 0, 0.04, -0.24)
-material_override = SubResource("Mat_hair")
-mesh = SubResource("Mesh_hair_spike")
-
-[node name="ScarfPivot" type="Node3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.34, -0.22)
-
-[node name="ScarfTail" type="MeshInstance3D" parent="VisualRoot/ScarfPivot"]
-transform = Transform3D(1, 0, 0, 0, 0.94, 0.34, 0, -0.34, 0.94, 0, -0.36, -0.10)
-material_override = SubResource("Mat_scarf")
-mesh = SubResource("Mesh_scarf")
-
-[node name="LeftArmPivot" type="Node3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.34, 1.32, 0)
-
-[node name="LeftArm" type="MeshInstance3D" parent="VisualRoot/LeftArmPivot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.24, 0)
-material_override = SubResource("Mat_tunic")
-mesh = SubResource("Mesh_limb")
-
-[node name="RightArmPivot" type="Node3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.34, 1.32, 0)
-
-[node name="RightArm" type="MeshInstance3D" parent="VisualRoot/RightArmPivot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.24, 0)
-material_override = SubResource("Mat_tunic")
-mesh = SubResource("Mesh_limb")
-
-[node name="WeaponPivot" type="Node3D" parent="VisualRoot/RightArmPivot"]
-transform = Transform3D(1, 0, 0, 0, 0.38, -0.92, 0, 0.92, 0.38, 0.04, -0.44, 0.14)
-
-[node name="Hilt" type="MeshInstance3D" parent="VisualRoot/RightArmPivot/WeaponPivot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0)
-material_override = SubResource("Mat_gold")
-mesh = SubResource("Mesh_hilt")
-
-[node name="RuneBlade" type="MeshInstance3D" parent="VisualRoot/RightArmPivot/WeaponPivot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
-material_override = SubResource("Mat_blade")
-mesh = SubResource("Mesh_blade")
-
-[node name="LeftLegPivot" type="Node3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.14, 0.56, 0)
-
-[node name="LeftLeg" type="MeshInstance3D" parent="VisualRoot/LeftLegPivot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.28, 0)
-material_override = SubResource("Mat_hair")
-mesh = SubResource("Mesh_limb")
-
-[node name="RightLegPivot" type="Node3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.14, 0.56, 0)
-
-[node name="RightLeg" type="MeshInstance3D" parent="VisualRoot/RightLegPivot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.28, 0)
-material_override = SubResource("Mat_hair")
-mesh = SubResource("Mesh_limb")
+[node name="SummonerModel" parent="VisualRoot" instance=ExtResource("5_model")]
 
 [node name="SlashArc" type="MeshInstance3D" parent="VisualRoot"]
 visible = false
-transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 1, 0, 1.08, 0.55)
+transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 1, 0, 1.08, 0.58)
 material_override = SubResource("Mat_slash_arc")
 mesh = SubResource("Mesh_slash_arc")
 
 [node name="AttackHitbox" type="Area3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 1.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 1.4)
 collision_layer = 8
 collision_mask = 64
 monitoring = false

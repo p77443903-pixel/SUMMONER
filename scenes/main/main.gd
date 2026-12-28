@@ -1,5 +1,5 @@
 extends Node3D
-## Entry scene controller integrating the 5-region IslandWorld, Player, Demon Territory SentinelEnemy spawner, interactions, minimap, and mobile HUD.
+## Entry scene controller integrating IslandWorld, rigged characters, EnemySpawner, AudioManager, VFXManager, interactions, minimap, and mobile HUD.
 
 const FALL_RESPAWN_Y := -4.5
 const ENEMY_HUD_RANGE := 26.0
@@ -12,9 +12,12 @@ const ENEMY_HUD_RANGE := 26.0
 @onready var hud: GameHUD = $HUD
 @onready var tracker: ExplorationTracker = $ExplorationTracker
 @onready var gfx: GraphicsSettings = $GraphicsSettings
+@onready var audio: AudioManager = $AudioManager
+@onready var vfx: VFXManager = $VFXManager
 
 var active_interactable: Interactable = null
 var _ui_refresh_timer: float = 0.0
+var _dust_timer: float = 0.0
 var _tracked_enemy: SentinelEnemy = null
 
 
@@ -25,12 +28,15 @@ func _ready() -> void:
 	if enemy_spawner != null and world != null:
 		enemy_spawner.spawn_points = world.enemy_spawn_points
 		enemy_spawner.spawn_enemies(player, primary_enemy)
+		_wire_enemy_feedback()
 	reset_world()
 	if gfx != null:
 		var env: Environment = world.world_environment.environment if world != null and world.world_environment != null else null
 		var cam: Camera3D = camera_rig.camera if camera_rig != null else null
 		var sun: DirectionalLight3D = world.sun_light if world != null else null
 		gfx.apply_preset(GraphicsSettings.Preset.MED, sun, env, cam, get_viewport())
+	if hud != null and audio != null:
+		hud.set_audio_label(audio.get_button_label())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -47,12 +53,20 @@ func _physics_process(delta: float) -> void:
 	if camera_rig != null:
 		player.camera_yaw = camera_rig.yaw
 
-	# Fall-off / stuck safety respawn.
 	if player.global_position.y < FALL_RESPAWN_Y:
 		respawn_player_safe()
 
 	if tracker != null:
 		tracker.update_player_position(player.global_position)
+
+	# Footstep dust puffs while sprinting on ground.
+	if player.is_running and player.is_on_floor() and vfx != null:
+		_dust_timer += delta
+		if _dust_timer >= 0.24:
+			_dust_timer = 0.0
+			vfx.spawn_dust_puff(player.global_position + Vector3(0.0, 0.08, 0.0))
+	else:
+		_dust_timer = 0.16
 
 	_update_nearest_interactable()
 	_update_enemy_hud()
@@ -74,7 +88,31 @@ func _physics_process(delta: float) -> void:
 func try_interact() -> bool:
 	if active_interactable == null or not is_instance_valid(active_interactable):
 		return false
-	var ok: bool = active_interactable.interact(player, tracker)
+	var target: Interactable = active_interactable
+	var pos: Vector3 = target.global_position
+	var ok: bool = target.interact(player, tracker)
+	if ok:
+		if target is TreasureChest:
+			if audio != null:
+				audio.play_sfx(&"chest_open")
+			if vfx != null:
+				vfx.spawn_seal_burst(pos + Vector3(0.0, 0.8, 0.0))
+		elif target is HealthPickup:
+			if audio != null:
+				audio.play_sfx(&"pickup_orb")
+			if vfx != null:
+				vfx.spawn_heal_burst(player.global_position + Vector3(0.0, 0.9, 0.0))
+		elif target is CollectibleItem:
+			var item := target as CollectibleItem
+			if audio != null:
+				audio.play_sfx(&"seal_collect" if item.item_type == CollectibleItem.ItemType.ANCIENT_SEAL else &"pickup_orb")
+			if vfx != null:
+				vfx.spawn_seal_burst(pos + Vector3(0.0, 0.9, 0.0))
+		elif target is TempleGate:
+			if audio != null:
+				audio.play_sfx(&"gate_unseal", -1.5)
+			if vfx != null:
+				vfx.spawn_seal_burst(pos + Vector3(0.0, 2.2, 0.0))
 	_update_nearest_interactable()
 	return ok
 
@@ -117,7 +155,6 @@ func reset_world() -> void:
 		hud.show_toast("EXPLORE THE ISLAND — FIND 3 ANCIENT SEALS")
 
 
-# Keep Milestone 1 API alias cleanly supported.
 func reset_arena() -> void:
 	reset_world()
 
@@ -170,6 +207,35 @@ func _cycle_graphics() -> void:
 	gfx.cycle_preset(sun, env, cam, get_viewport())
 
 
+func _toggle_audio() -> void:
+	if audio == null:
+		return
+	audio.toggle_mute()
+	if hud != null:
+		hud.set_audio_label(audio.get_button_label())
+
+
+func _wire_enemy_feedback() -> void:
+	if enemy_spawner == null:
+		return
+	for e: SentinelEnemy in enemy_spawner.enemies:
+		if not is_instance_valid(e):
+			continue
+		e.telegraph_started.connect(
+			func() -> void:
+				if audio != null:
+					audio.play_sfx(&"enemy_telegraph", -5.0)
+		)
+		e.damaged_at.connect(
+			func(pos: Vector3, dmg: float) -> void:
+				if vfx != null:
+					vfx.spawn_hit_sparks(pos, Color(0.52, 0.94, 1.0))
+					vfx.spawn_damage_number(pos, dmg, false)
+				if audio != null:
+					audio.play_sfx(&"hit_impact", -2.0, randf_range(0.94, 1.08))
+		)
+
+
 func _wire_references() -> void:
 	if camera_rig != null:
 		camera_rig.target = player
@@ -186,6 +252,26 @@ func _wire_references() -> void:
 				if hud != null:
 					hud.update_player_state(state_name)
 		)
+		player.jumped.connect(
+			func() -> void:
+				if audio != null:
+					audio.play_sfx(&"jump", -6.0)
+				if vfx != null:
+					vfx.spawn_dust_puff(player.global_position + Vector3(0.0, 0.08, 0.0))
+		)
+		player.attack_started.connect(
+			func() -> void:
+				if audio != null:
+					audio.play_sfx(&"sword_swing", -4.0, randf_range(0.94, 1.08))
+		)
+		player.damaged_at.connect(
+			func(pos: Vector3, dmg: float) -> void:
+				if vfx != null:
+					vfx.spawn_hit_sparks(pos, Color(1.0, 0.36, 0.36))
+					vfx.spawn_damage_number(pos, dmg, true)
+				if audio != null:
+					audio.play_sfx(&"hit_impact", -2.5, 0.82)
+		)
 		player.defeated.connect(
 			func() -> void:
 				if hud != null:
@@ -197,6 +283,11 @@ func _wire_references() -> void:
 			func(areas: int, total: int, seals: int, req: int, shards: int, _chests: int) -> void:
 				if hud != null:
 					hud.update_exploration_stats(areas, total, seals, req, shards)
+		)
+		tracker.location_discovered.connect(
+			func(_loc_name: String) -> void:
+				if audio != null:
+					audio.play_sfx(&"discovery_chime", -4.0)
 		)
 		tracker.notification_posted.connect(
 			func(msg: String) -> void:
@@ -225,3 +316,4 @@ func _wire_references() -> void:
 		hud.respawn_requested.connect(respawn_player_safe)
 		hud.reset_requested.connect(reset_world)
 		hud.graphics_cycle_requested.connect(_cycle_graphics)
+		hud.audio_toggle_requested.connect(_toggle_audio)

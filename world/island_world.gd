@@ -265,6 +265,29 @@ func _build_demon_territory() -> void:
 	# Health Orb right before entering Demon Territory so players can recover.
 	_spawn_health_orb(14.0, 15.0, 40.0)
 
+	# Ambient rising crimson embers around the Demon Shrine (GL Compatibility safe CPUParticles3D).
+	var embers := CPUParticles3D.new()
+	embers.name = "DemonShrineEmbers"
+	embers.amount = 24
+	embers.lifetime = 2.8
+	embers.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	embers.emission_box_extents = Vector3(8.0, 0.8, 8.0)
+	embers.direction = Vector3(0.0, 1.0, 0.0)
+	embers.spread = 22.0
+	embers.gravity = Vector3(0.0, 0.55, 0.0)
+	embers.initial_velocity_min = 0.7
+	embers.initial_velocity_max = 1.6
+	var e_mesh := BoxMesh.new()
+	e_mesh.size = Vector3(0.18, 0.18, 0.18)
+	var e_mat := StandardMaterial3D.new()
+	e_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	e_mat.albedo_color = Color(1.0, 0.36, 0.24)
+	e_mesh.material = e_mat
+	embers.mesh = e_mesh
+	embers.position = _grounded(25.0, 6.0, 0.8)
+	embers.emitting = true
+	_props_root.add_child(embers)
+
 
 func _build_mountain_region() -> void:
 	var pines: Array = [

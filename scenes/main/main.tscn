@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://world/island_world.tscn" id="2_world"]
@@ -9,6 +9,8 @@
 [ext_resource type="Script" path="res://systems/enemy_spawner.gd" id="7_spawner"]
 [ext_resource type="Script" path="res://systems/exploration_tracker.gd" id="8_tracker"]
 [ext_resource type="Script" path="res://systems/graphics_settings.gd" id="9_gfx"]
+[ext_resource type="Script" path="res://systems/audio_manager.gd" id="10_audio"]
+[ext_resource type="Script" path="res://systems/vfx_manager.gd" id="11_vfx"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -30,6 +32,12 @@ script = ExtResource("8_tracker")
 
 [node name="GraphicsSettings" type="Node" parent="."]
 script = ExtResource("9_gfx")
+
+[node name="AudioManager" type="Node" parent="."]
+script = ExtResource("10_audio")
+
+[node name="VFXManager" type="Node3D" parent="."]
+script = ExtResource("11_vfx")
 
 [node name="ThirdPersonCamera" parent="." instance=ExtResource("5_cam")]
 

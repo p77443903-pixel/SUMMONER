@@ -1,6 +1,6 @@
 class_name SentinelEnemy
 extends CharacterBody3D
-## Basic melee enemy (Corrupted Sentinel) with readable FSM AI for Milestone 1.
+## Corrupted Sentinel FSM enemy backed by rigged Blender 4.0.2 sentinel.glb animations.
 
 enum AIState {
 	IDLE,
@@ -14,6 +14,8 @@ enum AIState {
 
 signal ai_state_changed(state_name: String)
 signal defeated()
+signal telegraph_started()
+signal damaged_at(world_pos: Vector3, damage: float)
 
 @export_group("AI Tuning")
 @export var move_speed: float = 3.4
@@ -33,9 +35,7 @@ signal defeated()
 
 @export_group("References")
 @export var visual_root: Node3D
-@export var core_mesh: MeshInstance3D
-@export var right_arm_pivot: Node3D
-@export var left_arm_pivot: Node3D
+@export var model_root: Node3D
 @export var telegraph_ring: MeshInstance3D
 @export var health_component: HealthComponent
 @export var hurtbox: Hurtbox
@@ -44,14 +44,15 @@ signal defeated()
 
 var current_state: AIState = AIState.IDLE
 var target: Node3D
+var anim_player: AnimationPlayer = null
 
 var _state_timer: float = 0.0
 var _knockback_velocity: Vector3 = Vector3.ZERO
 var _flash_timer: float = 0.0
-var _hover_time: float = 0.0
 var _spawn_position: Vector3 = Vector3.ZERO
+var _last_anim_name: String = ""
 var _toon_materials: Array[ShaderMaterial] = []
-var _core_material: ShaderMaterial
+var _core_material: ShaderMaterial = null
 
 
 func _ready() -> void:
@@ -72,9 +73,13 @@ func _ready() -> void:
 	if telegraph_ring != null:
 		telegraph_ring.visible = false
 
-	_collect_toon_materials(visual_root)
-	if core_mesh != null and core_mesh.material_override is ShaderMaterial:
-		_core_material = core_mesh.material_override as ShaderMaterial
+	if model_root != null:
+		var rig_info: Dictionary = RigToonApplier.apply(model_root, "Core")
+		_toon_materials = rig_info["materials"] as Array[ShaderMaterial]
+		_core_material = rig_info["core_material"] as ShaderMaterial
+		anim_player = rig_info["animation_player"] as AnimationPlayer
+		RigToonApplier.configure_looping(anim_player, ["Idle", "Chase"])
+		_play_anim("Idle", 0.0)
 
 	_set_state(AIState.IDLE)
 
@@ -111,10 +116,10 @@ func reset_enemy(spawn_position: Vector3) -> void:
 	_flash_timer = 0.0
 
 	if body_collision != null:
-		body_collision.disabled = false
+		body_collision.set_deferred("disabled", false)
 	if hurtbox != null:
-		hurtbox.monitoring = true
-		hurtbox.monitorable = true
+		hurtbox.set_deferred("monitoring", true)
+		hurtbox.set_deferred("monitorable", true)
 	if attack_hitbox != null:
 		attack_hitbox.set_active(false)
 	if telegraph_ring != null:
@@ -127,12 +132,11 @@ func reset_enemy(spawn_position: Vector3) -> void:
 		health_component.reset_health()
 
 	_update_flash_shader(0.0)
-	_set_core_glow(Color(0.95, 0.22, 0.35, 1.0), 1.8)
+	_set_core_glow(Color(0.95, 0.22, 0.35, 1.0), 1.6)
 	_set_state(AIState.IDLE)
 
 
 func _physics_process(delta: float) -> void:
-	_hover_time += delta
 	_update_flash(delta)
 	_apply_gravity(delta)
 
@@ -140,9 +144,6 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
 		move_and_slide()
-		if visual_root != null:
-			visual_root.rotation.x = lerpf(visual_root.rotation.x, PI * 0.45, delta * 5.0)
-			visual_root.position.y = lerpf(visual_root.position.y, -0.5, delta * 5.0)
 		return
 
 	_state_timer += delta
@@ -153,7 +154,7 @@ func _physics_process(delta: float) -> void:
 		AIState.IDLE:
 			velocity.x = move_toward(velocity.x, 0.0, chase_acceleration * delta)
 			velocity.z = move_toward(velocity.z, 0.0, chase_acceleration * delta)
-			_set_core_glow(Color(0.95, 0.22, 0.35, 1.0), 1.6)
+			_set_core_glow(Color(0.95, 0.22, 0.35, 1.0), 1.5)
 			if target_alive and dist_to_target <= aggro_range:
 				_set_state(AIState.CHASE)
 
@@ -177,7 +178,7 @@ func _physics_process(delta: float) -> void:
 			if telegraph_ring != null:
 				telegraph_ring.visible = true
 				telegraph_ring.scale = Vector3.ONE * lerpf(0.65, 1.15, progress)
-			_set_core_glow(Color(1.0, 0.62, 0.16, 1.0), lerpf(2.2, 5.2, progress))
+			_set_core_glow(Color(1.0, 0.62, 0.16, 1.0), lerpf(2.0, 4.8, progress))
 			if _state_timer >= telegraph_duration:
 				_set_state(AIState.ATTACK)
 
@@ -196,7 +197,7 @@ func _physics_process(delta: float) -> void:
 		AIState.RECOVER:
 			velocity.x = move_toward(velocity.x, 0.0, chase_acceleration * delta)
 			velocity.z = move_toward(velocity.z, 0.0, chase_acceleration * delta)
-			_set_core_glow(Color(0.85, 0.2, 0.35, 1.0), 1.4)
+			_set_core_glow(Color(0.85, 0.2, 0.35, 1.0), 1.3)
 			if _state_timer >= recover_duration:
 				if target_alive and dist_to_target <= aggro_range:
 					_set_state(AIState.CHASE)
@@ -217,7 +218,6 @@ func _physics_process(delta: float) -> void:
 	_knockback_velocity = _knockback_velocity.move_toward(Vector3.ZERO, knockback_decay * delta)
 
 	move_and_slide()
-	_update_visual_animation(delta)
 
 
 func _set_state(next_state: AIState) -> void:
@@ -227,7 +227,34 @@ func _set_state(next_state: AIState) -> void:
 		attack_hitbox.set_active(false)
 	if next_state != AIState.TELEGRAPH and telegraph_ring != null:
 		telegraph_ring.visible = false
+
+	match next_state:
+		AIState.IDLE:
+			_play_anim("Idle", 0.16)
+		AIState.CHASE:
+			_play_anim("Chase", 0.14)
+		AIState.TELEGRAPH:
+			_play_anim("Telegraph", 0.08, 1.25)
+			telegraph_started.emit()
+		AIState.ATTACK:
+			_play_anim("Attack", 0.05, 1.6)
+		AIState.RECOVER:
+			_play_anim("Idle", 0.20)
+		AIState.STAGGER:
+			_play_anim("Stagger", 0.05, 1.35)
+		AIState.DEAD:
+			_play_anim("Death", 0.10)
+
 	ai_state_changed.emit(get_state_name())
+
+
+func _play_anim(anim_name: String, blend: float = 0.14, speed: float = 1.0) -> void:
+	if anim_player == null or not anim_player.has_animation(anim_name):
+		return
+	if _last_anim_name == anim_name and anim_name in ["Idle", "Chase"]:
+		return
+	_last_anim_name = anim_name
+	anim_player.play(anim_name, blend, speed)
 
 
 func _apply_gravity(delta: float) -> void:
@@ -270,33 +297,12 @@ func _face_direction(dir: Vector3, delta: float) -> void:
 	visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, minf(1.0, rotation_speed * delta))
 
 
-func _update_visual_animation(delta: float) -> void:
-	if visual_root == null:
-		return
-	visual_root.position.y = lerpf(visual_root.position.y, sin(_hover_time * 3.0) * 0.06, minf(1.0, delta * 8.0))
-
-	if right_arm_pivot != null:
-		match current_state:
-			AIState.TELEGRAPH:
-				right_arm_pivot.rotation.x = lerpf(right_arm_pivot.rotation.x, -1.75, minf(1.0, delta * 9.0))
-			AIState.ATTACK:
-				right_arm_pivot.rotation.x = lerpf(right_arm_pivot.rotation.x, 0.95, minf(1.0, delta * 22.0))
-			AIState.STAGGER:
-				right_arm_pivot.rotation.x = lerpf(right_arm_pivot.rotation.x, -0.65, minf(1.0, delta * 15.0))
-			_:
-				var idle_arm: float = sin(_hover_time * 2.5) * 0.12
-				right_arm_pivot.rotation.x = lerpf(right_arm_pivot.rotation.x, idle_arm, minf(1.0, delta * 8.0))
-
-	if left_arm_pivot != null:
-		var shield_angle: float = -0.35 if current_state == AIState.TELEGRAPH else sin(_hover_time * 2.2) * 0.08
-		left_arm_pivot.rotation.x = lerpf(left_arm_pivot.rotation.x, shield_angle, minf(1.0, delta * 8.0))
-
-
-func _on_hit_received(_damage: float, knockback: Vector3, _source_position: Vector3) -> void:
+func _on_hit_received(dmg: float, knockback: Vector3, _source_position: Vector3) -> void:
 	if current_state == AIState.DEAD:
 		return
 	_knockback_velocity = knockback
 	_flash_timer = 0.16
+	damaged_at.emit(global_position + Vector3(0.0, 1.35, 0.0), dmg)
 	if current_state != AIState.ATTACK:
 		_set_state(AIState.STAGGER)
 
@@ -322,19 +328,6 @@ func _update_flash(delta: float) -> void:
 		_update_flash_shader(clampf(_flash_timer / 0.16, 0.0, 1.0))
 	else:
 		_update_flash_shader(0.0)
-
-
-func _collect_toon_materials(node: Node) -> void:
-	if node == null:
-		return
-	if node is MeshInstance3D:
-		var mesh_inst := node as MeshInstance3D
-		if mesh_inst.material_override is ShaderMaterial:
-			var unique_mat := (mesh_inst.material_override as ShaderMaterial).duplicate() as ShaderMaterial
-			mesh_inst.material_override = unique_mat
-			_toon_materials.append(unique_mat)
-	for child: Node in node.get_children():
-		_collect_toon_materials(child)
 
 
 func _update_flash_shader(amount: float) -> void:

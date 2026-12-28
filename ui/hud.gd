@@ -10,6 +10,7 @@ signal interact_requested()
 signal respawn_requested()
 signal reset_requested()
 signal graphics_cycle_requested()
+signal audio_toggle_requested()
 
 @export var player_hp_bar: ProgressBar
 @export var player_hp_label: Label
@@ -35,6 +36,7 @@ signal graphics_cycle_requested()
 @export var reset_button: Button
 @export var respawn_button: Button
 @export var gfx_button: Button
+@export var audio_button: Button
 
 @export var result_banner: Control
 @export var result_title_label: Label
@@ -62,6 +64,8 @@ func _ready() -> void:
 		reset_button.pressed.connect(func() -> void: reset_requested.emit())
 	if gfx_button != null:
 		gfx_button.pressed.connect(func() -> void: graphics_cycle_requested.emit())
+	if audio_button != null:
+		audio_button.pressed.connect(func() -> void: audio_toggle_requested.emit())
 	if result_retry_button != null:
 		result_retry_button.pressed.connect(func() -> void: reset_requested.emit())
 
@@ -136,6 +140,11 @@ func set_interact_prompt(prompt_text: String) -> void:
 func set_graphics_label(label: String) -> void:
 	if gfx_button != null:
 		gfx_button.text = label
+
+
+func set_audio_label(label: String) -> void:
+	if audio_button != null:
+		audio_button.text = label
 
 
 func show_toast(message: String, duration: float = 2.8) -> void:

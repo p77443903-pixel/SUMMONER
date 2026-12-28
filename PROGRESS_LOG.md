@@ -1,5 +1,20 @@
 # SUMMONER — Progress Log
 
+## 2026-12-28 — Session 3: Milestone 3 — Blender 4.0.2 Asset Pipeline, Animations, VFX & Audio
+- Installed **Blender 4.0.2** (`+ python3-numpy`) in the cloud VM and created headless `bpy` generators under `tools/blender/` (protected with `tools/.gdignore` so Godot/Android/CI never need Blender).
+- Generated & exported two lightweight rigged `.glb` characters:
+  - `assets/models/summoner.glb` (157 KB, 38 meshes, `Idle`, `Walk`, `Run`, `Jump`, `Attack`)
+  - `assets/models/sentinel.glb` (91 KB, 24 meshes, `Idle`, `Chase`, `Telegraph`, `Attack`, `Stagger`, `Death`)
+- Added `entities/shared/rig_toon_applier.gd` converting imported glTF materials to `toon_cel.gdshader` with hit-flash & Sentinel Core telegraph glow support.
+- Replaced primitive meshes in `player.tscn` and `sentinel_enemy.tscn` with skeletal `AnimationPlayer`-driven rigs while preserving all movement, combat, collision, and FSM systems.
+- Synthesized 9 lightweight 16-bit PCM WAV SFX (`tools/generate_sfx.py` → `assets/audio/`, 260 KB total) and wired pooled `AudioManager` + real **`SFX: ON/OFF`** HUD toggle.
+- Added `VFXManager` (`CPUParticles3D` hit sparks, heal/seal bursts, sprint dust puffs, Demon Shrine rising crimson embers, floating `Label3D` damage numbers).
+- Fixed two issues caught during verification: moved `.blend` source files into `tools/` with `.gdignore`, and fixed `add_child(label)` ordering inside `VFXManager.spawn_damage_number()`.
+- Polished Summoner anime eyes with deep sapphire-cyan contrast (`Summoner_Eye`).
+- Verified **36/36** Milestone 2 regression tests + **25/25** Milestone 3 tests (**61/61 passing**) and inspected close-up OpenGL 3 renders.
+
+---
+
 ## 2026-12-28 — Session 2: Milestone 2 — 3D World Exploration Upgrade
 
 ### Project Audit

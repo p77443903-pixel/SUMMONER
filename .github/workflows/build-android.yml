@@ -51,10 +51,11 @@ jobs:
           "
           rm -rf /tmp/godot_ci
 
-      - name: Import project & run Milestone 2 headless tests
+      - name: Import project & run Milestone 2 + 3 headless tests
         run: |
           godot4 --headless --path . --import --quit
           godot4 --headless --path . -s res://tests/test_milestone2.gd
+          godot4 --headless --path . -s res://tests/test_milestone3.gd
 
       - name: Configure debug keystore & Godot editor settings
         run: |
@@ -78,7 +79,7 @@ jobs:
         run: |
           godot4 --headless --path . --export-debug "Android" builds/raw-debug.apk
           python3 tools/fix_godot48_manifest.py builds/raw-debug.apk builds/patched-unsigned.apk com.summoner.game
-          "${ANDROID_HOME}/build-tools/36.1.0/zipalign" -f -p 4 builds/patched-unsigned.apk builds/SUMMONER-milestone2-debug.apk
+          "${ANDROID_HOME}/build-tools/36.1.0/zipalign" -f -p 4 builds/patched-unsigned.apk builds/SUMMONER-milestone3-debug.apk
           "${ANDROID_HOME}/build-tools/36.1.0/apksigner" sign \
             --ks "$HOME/.android/debug.keystore" \
             --ks-pass pass:android \
@@ -87,11 +88,11 @@ jobs:
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
-            builds/SUMMONER-milestone2-debug.apk
-          "${ANDROID_HOME}/build-tools/36.1.0/zipalign" -c -p 4 builds/SUMMONER-milestone2-debug.apk
-          "${ANDROID_HOME}/build-tools/36.1.0/apksigner" verify --verbose builds/SUMMONER-milestone2-debug.apk
+            builds/SUMMONER-milestone3-debug.apk
+          "${ANDROID_HOME}/build-tools/36.1.0/zipalign" -c -p 4 builds/SUMMONER-milestone3-debug.apk
+          "${ANDROID_HOME}/build-tools/36.1.0/apksigner" verify --verbose builds/SUMMONER-milestone3-debug.apk
           echo "=== VERIFYING PROVIDER AUTHORITIES ==="
-          manifest_tree=$("${ANDROID_HOME}/build-tools/36.1.0/aapt2" dump xmltree builds/SUMMONER-milestone2-debug.apk --file AndroidManifest.xml)
+          manifest_tree=$("${ANDROID_HOME}/build-tools/36.1.0/aapt2" dump xmltree builds/SUMMONER-milestone3-debug.apk --file AndroidManifest.xml)
           echo "$manifest_tree" | grep -A 3 "provider ("
           fp_lines=$(echo "$manifest_tree" | grep -c 'authorities.*="com.summoner.game.fileprovider"')
           st_lines=$(echo "$manifest_tree" | grep -c 'authorities.*="com.summoner.game.androidx-startup"')
@@ -102,11 +103,11 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SUMMONER-milestone2-debug-apk
-          path: builds/SUMMONER-milestone2-debug.apk
+          name: SUMMONER-milestone3-debug-apk
+          path: builds/SUMMONER-milestone3-debug.apk
 
       - name: Publish GitHub Release on version tags
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: builds/SUMMONER-milestone2-debug.apk
+          files: builds/SUMMONER-milestone3-debug.apk

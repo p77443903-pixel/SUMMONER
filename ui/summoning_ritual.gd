@@ -21,6 +21,7 @@ var _burst: GPUParticles3D
 var _active: bool = false
 var _finished: bool = false
 var _tween: Tween
+var _fx_tweens: Array[Tween] = []
 var _camera_rig: Node3D
 var _world_parent: Node3D
 var _accent_color: Color = Color(0.42, 0.82, 1.0)
@@ -29,6 +30,7 @@ var _accent_color_b: Color = Color(0.86, 0.46, 1.0)
 
 func _ready() -> void:
 	layer = 40 # Above BattleHUD (default layer 1) so the fade/skip button always read on top.
+	visible = false
 	_build_ui()
 
 
@@ -42,7 +44,7 @@ func _build_ui() -> void:
 	_fade_rect = ColorRect.new()
 	_fade_rect.name = "DimensionalFade"
 	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade_rect.color = Color(0.02, 0.01, 0.05, 1.0)
+	_fade_rect.color = Color(0.02, 0.01, 0.05, 0.0)
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_fade_rect)
 
@@ -96,8 +98,7 @@ func play(target: Node3D, camera_rig: Node3D, arena_geometry: Node3D, accent_col
 func skip() -> void:
 	if _finished:
 		return
-	if _tween != null and _tween.is_valid():
-		_tween.kill()
+	_kill_all_tweens()
 	_cleanup_world_fx()
 	_finish()
 
@@ -210,12 +211,17 @@ func _ignite_rune() -> void:
 	if _rune_mat == null:
 		return
 	var t := create_tween()
-	t.tween_method(func(v: float) -> void: _rune_mat.set_shader_parameter("intensity", v), 0.0, 2.2, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_fx_tweens.append(t)
+	t.tween_method(func(v: float) -> void:
+		if _rune_mat != null:
+			_rune_mat.set_shader_parameter("intensity", v)
+	, 0.0, 2.2, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _fire_beam_and_burst() -> void:
 	if _beam_mat != null:
 		var t := create_tween()
+		_fx_tweens.append(t)
 		t.tween_property(_beam_mat, "albedo_color:a", 0.55, 0.22).set_trans(Tween.TRANS_SINE)
 		t.tween_property(_beam_mat, "albedo_color:a", 0.0, 0.85).set_delay(0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	if _burst != null:
@@ -240,6 +246,7 @@ func _spiral_camera(duration: float) -> void:
 			_camera_rig._apply_rotation()
 
 	var t := create_tween()
+	_fx_tweens.append(t)
 	t.set_parallel(true)
 	t.tween_method(spiral_step, 0.0, 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
@@ -248,6 +255,16 @@ func _finalize_camera_spiral() -> void:
 	if _camera_rig != null and is_instance_valid(_camera_rig) and _camera_rig.has_method("reset_camera"):
 		# Settle cleanly into the standard combat framing once the spiral completes.
 		_camera_rig.call("reset_camera")
+
+
+func _kill_all_tweens() -> void:
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	_tween = null
+	for t: Tween in _fx_tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_fx_tweens.clear()
 
 
 func _cleanup_world_fx() -> void:
@@ -266,6 +283,9 @@ func _finish() -> void:
 		return
 	_finished = true
 	_active = false
+	_kill_all_tweens()
+	if _fade_rect != null:
+		_fade_rect.color.a = 0.0
 	_skip_button.visible = false
 	visible = false
 	_cleanup_world_fx()

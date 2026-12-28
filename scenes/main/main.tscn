@@ -87,4 +87,5 @@ visible = false
 script = ExtResource("7_hud")
 
 [node name="SummoningRitual" type="CanvasLayer" parent="."]
+visible = false
 script = ExtResource("10_ritual")

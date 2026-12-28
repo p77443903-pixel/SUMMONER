@@ -33,10 +33,12 @@ func _run() -> void:
 
 	var lobby := main.get_node("SummonGateLobby") as SummonGateLobby
 	var hud := main.get_node("BattleHUD") as BattleHUD
+	var ritual := main.get_node_or_null("SummoningRitual") as CanvasLayer
 	var fighter := main.get_node("PlayerFighter") as PlayerFighter
 	var am := main.get_node("ArenaManager") as ArenaManager
 
 	_assert(lobby.visible and not hud.visible, "Game boots into SUMMON GATE lobby with BattleHUD hidden")
+	_assert(ritual == null or not ritual.visible, "SummoningRitual overlay stays hidden on boot (no black screen)")
 	_assert(am.has_reserved_slot("hell_realm") and not am.is_arena_unlocked("hell_realm"), "ArenaManager locks reserved hell_realm slot cleanly")
 
 	# Live lobby matchup banner updates.

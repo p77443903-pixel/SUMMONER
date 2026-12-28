@@ -271,6 +271,8 @@ func _apply_current_gfx() -> void:
 func _enter_lobby_mode() -> void:
 	in_match = false
 	ritual_active = false
+	if ritual != null:
+		ritual.visible = false
 	hud.visible = false
 	hud.hide_modal()
 	lobby.show_lobby()

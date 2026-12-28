@@ -1,5 +1,20 @@
 # SUMMONER: Worlds Collide — Progress Log
 
+## 2026-12-28 — Session 7: 220m × 220m Battle Royale Arenas & Shrinking Playzone (`v0.7.0`)
+- Expanded all 5 Dimensional Arenas in Godot 4.8 (native Android — keeping existing `SummonGateLobby`, all 5 Champions, all 15 abilities, and touch controls untouched) to **`220m × 220m`** (`radius = 110.0`).
+- Every arena now includes a **~30×30 central hot-drop landmark**, **4 elevated watchtower/rooftop high grounds**, **8–11 interconnected walkable ramps & bridges**, **2 concealed underpass tactical passages**, **6 interactive `ArenaLootChest` pickups (+25 HP)**, batched **`MultiMeshInstance3D`** foliage, and distant skybox landmarks:
+  1. **Heaven Kingdom** — *The Celestial Throne* (golden halo, waterfalls, floating kingdoms, celestial bridges, golden dust/feathers).
+  2. **Dark Haunted World** — *The Forgotten Bell Tower* (crimson moon, ruined castles, crypt passages, lightning flashes, ground fog planes, blue spirits/ash).
+  3. **Shadow Guild** — *The Obsidian Guild Sanctum* (original red-black fortress, pale moon, instanced bamboo forests, rooftop bridges, sakura petals/embers/smoke).
+  4. **Military Forest** — *The Abandoned Command Base* (rotating radar dish, 4 watchtowers, 3 abandoned APCs, craters with smoke, instanced 72-pine forest, red beacons).
+  5. **Ancient Temple** — *The Jade Dragon Shrine* (original jade/black/gold motif, twin jade waterfalls, mountain silhouettes, instanced bamboo gardens, sunrise particles).
+- Built authoritative shared **`PlayzoneManager`** (`systems/playzone_manager.gd`) with configurable phases (`104 → 74 → 48 → 28 → 14m`), grace period, periodic damage outside safe zone, white inner safe ring, cyan-blue energy wall, 8 vertical sky beams, and rim particles.
+- Wired live Playzone status pill & real **`GFX: LOW / MED / HIGH`** button (`GraphicsSettings` scaled for 220m draw distances: `far = 210 / 310 / 440m`) inside `BattleHUD`.
+- Re-routed Heaven Kingdom & Ancient Temple South bridges onto West/East flanks after visual inspection so South spawn approaches stay unobstructed.
+- Verified **`41/41`** (`test_br_arenas.gd`, incl. all **25/25** Champion × Arena matchups) + **`25/25`** Sprint 1 + **`47/47`** Sprint 2 (**`113/113` passing**) and visually inspected all 6 OpenGL 3 renders.
+
+---
+
 ## 2026-12-28 — Session 6: Handcrafted "Anime × BGMI" ~65×65 Arenas Upgrade (`v0.6.0`)
 - Upgraded all **5 Dimensional Arenas** from basic flat circles into **~65×65 tactical battlegrounds** (`radius = 32.5`) with central high-stakes landmarks, 2+ elevated high-ground platforms/ramps, waist-high cover walls/crates, flanking lanes, dramatic per-realm sun angles/sky/fog, ambient floating particles, and glowing translucent **Playzone Boundary** energy walls.
 - Modularized arena geometry cleanly across:

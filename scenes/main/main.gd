@@ -14,6 +14,8 @@ var current_champion_id: String = "aurelius"
 var current_arena_id: String = "heaven_kingdom"
 var current_matchup: Dictionary = {}
 var ability_executor: AbilityExecutor
+var playzone: PlayzoneManager
+var gfx_settings: GraphicsSettings
 
 var _lobby_orbit_angle: float = 0.0
 var _dust_timer: float = 0.0
@@ -28,6 +30,16 @@ func _ready() -> void:
 	ability_executor.vfx = vfx
 	ability_executor.audio = audio
 	ability_executor.bind_fighter(fighter)
+
+	playzone = PlayzoneManager.new()
+	playzone.name = "PlayzoneManager"
+	add_child(playzone)
+
+	gfx_settings = GraphicsSettings.new()
+	gfx_settings.name = "GraphicsSettings"
+	add_child(gfx_settings)
+	_apply_current_gfx()
+
 	_wire_signals()
 	_apply_preview(current_champion_id, current_arena_id)
 	_enter_lobby_mode()
@@ -92,9 +104,13 @@ func enter_arena(champion_id: String, arena_id: String) -> void:
 		fighter.visual_root.rotation.y = PI # Face -Z toward realm mobs!
 	if ability_executor != null:
 		ability_executor.configure_for_champion(champion_id)
+	if playzone != null:
+		var arena_r: float = float(arena_manager.current_arena_data.get("radius", 110.0))
+		playzone.start_zone(fighter, maxf(24.0, arena_r - 6.0))
 	if camera_rig != null:
 		camera_rig.target = fighter
 		camera_rig.reset_camera()
+	_apply_current_gfx()
 
 	lobby.hide_lobby()
 	hud.visible = true
@@ -106,6 +122,8 @@ func enter_arena(champion_id: String, arena_id: String) -> void:
 	if audio != null:
 		hud.set_audio_label(audio.get_button_label())
 		audio.play_sfx(&"discovery_chime", -4.5)
+	if gfx_settings != null:
+		hud.set_graphics_label(gfx_settings.get_preset_label())
 
 
 func reset_match() -> void:
@@ -119,6 +137,9 @@ func reset_match() -> void:
 	if fighter.visual_root != null:
 		fighter.visual_root.rotation.y = PI
 	arena_manager.reset_mobs(fighter)
+	if playzone != null:
+		var arena_r: float = float(arena_manager.current_arena_data.get("radius", 110.0))
+		playzone.start_zone(fighter, maxf(24.0, arena_r - 6.0))
 	if camera_rig != null:
 		camera_rig.reset_camera()
 	hud.reset_controls()
@@ -129,8 +150,21 @@ func reset_match() -> void:
 func return_to_lobby() -> void:
 	if ability_executor != null:
 		ability_executor.clear_all()
+	if playzone != null:
+		playzone.stop_zone()
 	_enter_lobby_mode()
 	_apply_preview(current_champion_id, current_arena_id)
+
+
+func _apply_current_gfx() -> void:
+	if gfx_settings == null:
+		return
+	var env: Environment = arena_manager.world_environment.environment if arena_manager != null and arena_manager.world_environment != null else null
+	var sun: DirectionalLight3D = arena_manager.sun_light if arena_manager != null else null
+	var cam3d: Camera3D = camera_rig.camera if camera_rig != null else null
+	gfx_settings.apply_preset(gfx_settings.current_preset, sun, env, cam3d, get_viewport())
+	if hud != null:
+		hud.set_graphics_label(gfx_settings.get_preset_label())
 
 
 func _enter_lobby_mode() -> void:
@@ -256,6 +290,18 @@ func _wire_signals() -> void:
 				hud.update_ability_cooldown(slot, rem, tot)
 		)
 
+	if playzone != null:
+		playzone.zone_updated.connect(
+			func(_cur: float, _tgt: float, _ph: int, _shr: bool, _gr: float) -> void:
+				if in_match and hud != null and fighter != null:
+					hud.update_playzone_text(playzone.get_status_text(), playzone.is_position_outside(fighter.global_position))
+		)
+		playzone.zone_damage_tick.connect(
+			func(dmg: float) -> void:
+				if vfx != null and fighter != null:
+					vfx.spawn_damage_number(fighter.global_position, dmg, true)
+		)
+
 	hud.move_input_changed.connect(func(v: Vector2) -> void: fighter.set_virtual_move(v))
 	hud.attack_requested.connect(func() -> void: if in_match: fighter.trigger_attack())
 	hud.dash_requested.connect(func() -> void: if in_match: fighter.trigger_dash())
@@ -268,4 +314,13 @@ func _wire_signals() -> void:
 			if audio != null:
 				audio.toggle_mute()
 				hud.set_audio_label(audio.get_button_label())
+	)
+	hud.graphics_toggle_requested.connect(
+		func() -> void:
+			if gfx_settings != null:
+				var env: Environment = arena_manager.world_environment.environment if arena_manager != null and arena_manager.world_environment != null else null
+				var sun: DirectionalLight3D = arena_manager.sun_light if arena_manager != null else null
+				var cam3d: Camera3D = camera_rig.camera if camera_rig != null else null
+				gfx_settings.cycle_preset(sun, env, cam3d, get_viewport())
+				hud.set_graphics_label(gfx_settings.get_preset_label())
 	)

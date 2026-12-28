@@ -11,6 +11,7 @@ signal ability_requested(slot: String)
 signal lobby_requested()
 signal reset_requested()
 signal audio_toggle_requested()
+signal graphics_toggle_requested()
 
 var joystick: TouchJoystick
 var champ_name_label: Label
@@ -25,11 +26,14 @@ var enemy_name_label: Label
 var enemy_hp_bar: ProgressBar
 var enemy_hp_label: Label
 var enemy_state_label: Label
+var zone_status_panel: PanelContainer
+var zone_status_label: Label
 
 var dash_button: Button
 var attack_button: Button
 var jump_button: Button
 var audio_button: Button
+var gfx_button: Button
 var skill_buttons: Dictionary = {}
 
 var modal_panel: PanelContainer
@@ -108,6 +112,22 @@ func update_ability_cooldown(slot: String, remaining: float, total: float) -> vo
 func set_audio_label(label: String) -> void:
 	if audio_button != null:
 		audio_button.text = label
+
+
+func set_graphics_label(label: String) -> void:
+	if gfx_button != null:
+		gfx_button.text = label
+
+
+func update_playzone_text(status_text: String, outside: bool) -> void:
+	if zone_status_label != null:
+		zone_status_label.text = status_text
+		zone_status_label.add_theme_color_override(
+			"font_color",
+			Color(1.0, 0.36, 0.36) if outside else Color(0.68, 0.94, 1.0)
+		)
+	if zone_status_panel != null:
+		zone_status_panel.visible = not status_text.is_empty()
 
 
 func show_victory(is_native: bool, arena_name: String) -> void:
@@ -235,16 +255,34 @@ func _build_ui() -> void:
 	enemy_state_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.48))
 	ev.add_child(enemy_state_label)
 
-	# Top-right Utility Buttons: SFX, RESET, LOBBY.
+	# Compact Playzone Safe-Zone Radius Pill (top-center, right under Enemy HP panel).
+	zone_status_panel = PanelContainer.new()
+	zone_status_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	zone_status_panel.position = Vector2(-145, 92)
+	zone_status_panel.custom_minimum_size = Vector2(290, 0)
+	zone_status_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.12, 0.24, 0.78), Color(0.26, 0.88, 1.0, 0.80), 6.0))
+	root.add_child(zone_status_panel)
+	zone_status_label = Label.new()
+	zone_status_label.text = "SAFE ZONE: 104m"
+	zone_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	zone_status_label.add_theme_font_size_override("font_size", 11)
+	zone_status_label.add_theme_color_override("font_color", Color(0.68, 0.94, 1.0))
+	zone_status_panel.add_child(zone_status_label)
+
+	# Top-right Utility Buttons: GFX, SFX, RESET, LOBBY.
 	var tr := HBoxContainer.new()
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr.offset_left = -268
+	tr.offset_left = -356
 	tr.offset_top = 16
 	tr.offset_right = -18
 	tr.offset_bottom = 54
 	tr.alignment = BoxContainer.ALIGNMENT_END
 	tr.add_theme_constant_override("separation", 8)
 	root.add_child(tr)
+
+	gfx_button = _util_btn("GFX: MED", 80)
+	gfx_button.pressed.connect(func() -> void: graphics_toggle_requested.emit())
+	tr.add_child(gfx_button)
 
 	audio_button = _util_btn("SFX: ON", 74)
 	audio_button.pressed.connect(func() -> void: audio_toggle_requested.emit())

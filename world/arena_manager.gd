@@ -18,6 +18,9 @@ var _arena_geometry: Node3D
 var _mobs_root: Node3D
 var _custom_arenas: Dictionary = {}
 var _victory_emitted: bool = false
+var _lightning_timer: float = 7.5
+var _lightning_flash: float = 0.0
+var _base_sun_energy: float = 0.85
 
 
 func _ready() -> void:
@@ -28,6 +31,19 @@ func _ready() -> void:
 	_mobs_root = Node3D.new()
 	_mobs_root.name = "RealmMobs"
 	add_child(_mobs_root)
+
+
+func _process(delta: float) -> void:
+	if current_arena_id != "dark_haunted_world" or sun_light == null:
+		return
+	if _lightning_flash > 0.0:
+		_lightning_flash = maxf(0.0, _lightning_flash - delta)
+		sun_light.light_energy = _base_sun_energy + (_lightning_flash / 0.14) * 1.35
+		return
+	_lightning_timer -= delta
+	if _lightning_timer <= 0.0:
+		_lightning_timer = randf_range(7.0, 12.0)
+		_lightning_flash = 0.14
 
 
 # Reserved hook for Sprint 4 (Hell Realm) & future custom arenas.
@@ -113,7 +129,8 @@ func _apply_atmosphere(d: Dictionary) -> void:
 
 	if sun_light != null:
 		sun_light.light_color = d["sun_color"] as Color
-		sun_light.light_energy = float(d["sun_energy"])
+		_base_sun_energy = float(d["sun_energy"])
+		sun_light.light_energy = _base_sun_energy
 		sun_light.rotation_degrees = Vector3(float(d.get("sun_rot_x", -30.0)), float(d.get("sun_rot_y", -32.0)), 0.0)
 
 

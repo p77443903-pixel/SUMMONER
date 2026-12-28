@@ -1,8 +1,8 @@
 class_name ArenaBuilder
 extends RefCounted
-## Orchestrates all 5 handcrafted "Anime x BGMI" ~65x65 Dimensional Arenas,
-## providing shared floor, glowing translucent Playzone Boundary rings, walkable ramps,
-## tactical cover primitives, and lightweight GL-Compatibility ambient particle helpers.
+## Orchestrates all 5 220m x 220m anime-inspired battle royale arenas with shared
+## MultiMesh instancing, tactical towers/tunnels/bridges/ramps/waterfalls, loot chests,
+## and solid Box/Cylinder collision proxies (Layer 1) matching visuals 1:1.
 
 
 static func build_arena(root: Node3D, data: Dictionary) -> void:
@@ -14,12 +14,11 @@ static func build_arena(root: Node3D, data: Dictionary) -> void:
 	var radius: float = float(data["radius"])
 	var is_circle: bool = (data["shape"] as String) == "circle"
 
-	var m_floor := toon(data["floor_color"] as Color, data["floor_shadow"] as Color, Color.BLACK, 0.0, 0.06)
+	var m_floor := toon(data["floor_color"] as Color, data["floor_shadow"] as Color, Color.BLACK, 0.0, 0.05)
 	var m_trim := toon(data["trim_color"] as Color, (data["trim_color"] as Color).darkened(0.35), data["trim_color"] as Color, 0.14, 0.18)
-	var m_acc := toon(data["accent_color"] as Color, (data["accent_color"] as Color).darkened(0.42), data["accent_color"] as Color, 1.05, 0.35)
-	var pz_col: Color = data.get("playzone_color", data["accent_color"] as Color) as Color
+	var m_acc := toon(data["accent_color"] as Color, (data["accent_color"] as Color).darkened(0.42), data["accent_color"] as Color, 1.05, 0.32)
 
-	# Solid Arena Floor (layer 1 = World for player & camera raycast collision).
+	# Solid 220x220 Arena Floor (Layer 1 = World).
 	var floor_body := StaticBody3D.new()
 	floor_body.name = "ArenaFloor"
 	floor_body.collision_layer = 1
@@ -31,33 +30,36 @@ static func build_arena(root: Node3D, data: Dictionary) -> void:
 	if is_circle:
 		var cm := CylinderMesh.new()
 		cm.top_radius = radius
-		cm.bottom_radius = radius * 0.88
-		cm.height = 2.4
-		cm.radial_segments = 48
+		cm.bottom_radius = radius * 0.90
+		cm.height = 3.0
+		cm.radial_segments = 56
 		f_mesh.mesh = cm
 		var cs := CylinderShape3D.new()
 		cs.radius = radius
-		cs.height = 2.4
+		cs.height = 3.0
 		f_col.shape = cs
 	else:
 		var bm := BoxMesh.new()
-		bm.size = Vector3(radius * 2.0, 2.4, radius * 2.0)
+		bm.size = Vector3(radius * 2.0, 3.0, radius * 2.0)
 		f_mesh.mesh = bm
 		var bs := BoxShape3D.new()
-		bs.size = Vector3(radius * 2.0, 2.4, radius * 2.0)
+		bs.size = Vector3(radius * 2.0, 3.0, radius * 2.0)
 		f_col.shape = bs
-	f_mesh.position = Vector3(0.0, -1.2, 0.0)
+	f_mesh.position = Vector3(0.0, -1.5, 0.0)
 	f_mesh.material_override = m_floor
-	f_col.position = Vector3(0.0, -1.2, 0.0)
+	f_col.position = Vector3(0.0, -1.5, 0.0)
 	floor_body.add_child(f_mesh)
 	floor_body.add_child(f_col)
 
-	# Outer flanking guide ring & Playzone energy boundary wall.
-	torus(root, Vector3(0.0, 0.04, 0.0), 14.5, 0.22, m_acc)
-	torus(root, Vector3(0.0, 0.04, 0.0), 23.0, 0.20, m_trim)
-	build_playzone_boundary(root, radius - 0.6, is_circle, pz_col)
+	# Macro tactical sightline rings (hot-drop 30m, mid-ring 60m, outer 90m).
+	torus(root, Vector3(0.0, 0.05, 0.0), 26.0, 0.34, m_acc)
+	torus(root, Vector3(0.0, 0.04, 0.0), 58.0, 0.30, m_trim)
+	torus(root, Vector3(0.0, 0.04, 0.0), 88.0, 0.28, m_trim)
 
-	# Build each handcrafted realm.
+	# Physical outer boundary wall (visual shrinking Playzone is handled authoritatively by PlayzoneManager).
+	build_physical_boundary(root, radius - 0.8, is_circle)
+
+	# Build each handcrafted 220x220 realm.
 	match aid:
 		"heaven_kingdom":
 			ArenaRealmsA.build_heaven_kingdom(root, radius, m_floor, m_trim, m_acc)
@@ -71,96 +73,42 @@ static func build_arena(root: Node3D, data: Dictionary) -> void:
 			ArenaRealmsB.build_ancient_temple(root, radius, m_floor, m_trim, m_acc)
 
 
-static func build_playzone_boundary(root: Node3D, radius: float, is_circle: bool, col: Color) -> void:
-	# 1. Invisible physical boundary wall (Layer 1) so fighters never fall off.
+static func build_physical_boundary(root: Node3D, radius: float, is_circle: bool) -> void:
 	var b := StaticBody3D.new()
 	b.name = "ArenaBoundary"
 	b.collision_layer = 1
 	b.collision_mask = 0
 	root.add_child(b)
-
-	# 2. Glowing translucent anime energy curtain visual!
-	var wall_mat := unshaded(col, 0.16)
-	var base_mat := unshaded(col.lightened(0.20), 0.78)
-	var wall_h: float = 4.6
-
 	if is_circle:
-		var segs: int = 28
-		var seg_len: float = (TAU * radius / float(segs)) + 1.1
+		var segs: int = 32
+		var seg_len: float = (TAU * radius / float(segs)) + 2.0
 		for i: int in range(segs):
 			var a: float = (float(i) / float(segs)) * TAU
 			var col_s := CollisionShape3D.new()
 			var bs := BoxShape3D.new()
-			bs.size = Vector3(seg_len, 18.0, 1.4)
+			bs.size = Vector3(seg_len, 24.0, 2.0)
 			col_s.shape = bs
-			col_s.position = Vector3(cos(a) * radius, 7.0, sin(a) * radius)
+			col_s.position = Vector3(cos(a) * radius, 10.0, sin(a) * radius)
 			col_s.rotation.y = -a + PI * 0.5
 			b.add_child(col_s)
-
-		var curtain := MeshInstance3D.new()
-		curtain.name = "PlayzoneEnergyWall"
-		var cm := CylinderMesh.new()
-		cm.top_radius = radius
-		cm.bottom_radius = radius
-		cm.height = wall_h
-		cm.radial_segments = 48
-		cm.cap_top = false
-		cm.cap_bottom = false
-		curtain.mesh = cm
-		curtain.position = Vector3(0.0, wall_h * 0.5, 0.0)
-		curtain.material_override = wall_mat
-		curtain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(curtain)
-
-		var rim_bot := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = radius - 0.35
-		tm.outer_radius = radius + 0.35
-		tm.rings = 48
-		tm.ring_segments = 6
-		rim_bot.mesh = tm
-		rim_bot.position = Vector3(0.0, 0.14, 0.0)
-		rim_bot.scale = Vector3(1.0, 0.32, 1.0)
-		rim_bot.material_override = base_mat
-		root.add_child(rim_bot)
 	else:
 		var side: float = radius * 2.0
-		var walls: Array = [
-			[Vector3(0, 0, -radius), Vector3(side, wall_h, 0.25), Vector3(side + 1.2, 18, 1.4)],
-			[Vector3(0, 0, radius), Vector3(side, wall_h, 0.25), Vector3(side + 1.2, 18, 1.4)],
-			[Vector3(-radius, 0, 0), Vector3(0.25, wall_h, side), Vector3(1.4, 18, side + 1.2)],
-			[Vector3(radius, 0, 0), Vector3(0.25, wall_h, side), Vector3(1.4, 18, side + 1.2)],
-		]
-		for w: Array in walls:
-			var wp: Vector3 = w[0] as Vector3
+		for w: Array in [
+			[Vector3(0, 10.0, -radius), Vector3(side + 2.0, 24.0, 2.0)],
+			[Vector3(0, 10.0, radius), Vector3(side + 2.0, 24.0, 2.0)],
+			[Vector3(-radius, 10.0, 0), Vector3(2.0, 24.0, side + 2.0)],
+			[Vector3(radius, 10.0, 0), Vector3(2.0, 24.0, side + 2.0)],
+		]:
 			var col_s := CollisionShape3D.new()
 			var bs := BoxShape3D.new()
-			bs.size = w[2] as Vector3
+			bs.size = w[1] as Vector3
 			col_s.shape = bs
-			col_s.position = wp + Vector3(0, 7.0, 0)
+			col_s.position = w[0] as Vector3
 			b.add_child(col_s)
-
-			var mi := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = w[1] as Vector3
-			mi.mesh = bm
-			mi.position = wp + Vector3(0, wall_h * 0.5, 0)
-			mi.material_override = wall_mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(mi)
-
-			var edge := MeshInstance3D.new()
-			var ebm := BoxMesh.new()
-			var es: Vector3 = w[1] as Vector3
-			ebm.size = Vector3(maxf(es.x, 0.55), 0.28, maxf(es.z, 0.55))
-			edge.mesh = ebm
-			edge.position = wp + Vector3(0, 0.14, 0)
-			edge.material_override = base_mat
-			root.add_child(edge)
 
 
 # =========================================================================
-# SHARED MODULAR GEOMETRY & COLLIDER HELPERS
+# SHARED MATERIALS & GEOMETRY HELPERS
 # =========================================================================
 
 static func toon(albedo: Color, shadow: Color, emit: Color, energy: float, rim: float) -> ShaderMaterial:
@@ -218,7 +166,7 @@ static func static_cyl(parent: Node3D, pos: Vector3, top_r: float, bot_r: float,
 	sb.position = pos
 	var col := CollisionShape3D.new()
 	var cs := CylinderShape3D.new()
-	cs.radius = maxf(top_r, bot_r)
+	cs.radius = top_r
 	cs.height = h
 	col.shape = cs
 	sb.add_child(col)
@@ -236,7 +184,7 @@ static func static_cyl(parent: Node3D, pos: Vector3, top_r: float, bot_r: float,
 
 
 static func static_ramp(parent: Node3D, p_low: Vector3, p_high: Vector3, width: float, thickness: float, mat: Material) -> StaticBody3D:
-	## Exact flush-aligned walkable ramp connecting p_low to p_high (slope <= 28 deg recommended).
+	## Exact flush-aligned walkable ramp connecting p_low to p_high (slope <= 28 deg).
 	var dir: Vector3 = p_high - p_low
 	var run_len: float = dir.length()
 	var mid: Vector3 = (p_low + p_high) * 0.5
@@ -247,7 +195,7 @@ static func static_ramp(parent: Node3D, p_low: Vector3, p_high: Vector3, width: 
 	sb.collision_layer = 1
 	sb.collision_mask = 0
 	sb.transform = Transform3D(basis, mid - basis.y * (thickness * 0.5))
-	var sz := Vector3(width, thickness, run_len + 0.16)
+	var sz := Vector3(width, thickness, run_len + 0.20)
 	var col := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = sz
@@ -258,9 +206,78 @@ static func static_ramp(parent: Node3D, p_low: Vector3, p_high: Vector3, width: 
 	return sb
 
 
+static func build_bridge(parent: Node3D, p_start: Vector3, p_end: Vector3, width: float, deck_mat: Material, rail_mat: Material) -> StaticBody3D:
+	var b := static_ramp(parent, p_start, p_end, width, 0.55, deck_mat)
+	b.set_meta("is_bridge", true)
+	var run_len: float = p_start.distance_to(p_end)
+	box(b, Vector3(-width * 0.5 + 0.16, 0.65, 0.0), Vector3(0.32, 0.72, run_len), rail_mat)
+	box(b, Vector3(width * 0.5 - 0.16, 0.65, 0.0), Vector3(0.32, 0.72, run_len), rail_mat)
+	return b
+
+
+static func build_watchtower(parent: Node3D, pos: Vector3, h: float, width: float, body_mat: Material, trim_mat: Material, ramp_dir: Vector3, with_roof: bool = true) -> StaticBody3D:
+	## Elevated tactical tower with 4 corner support pillars, solid walkable deck, roof, and flush ramp.
+	var deck := static_box(parent, pos + Vector3(0.0, h - 0.35, 0.0), Vector3(width, 0.7, width), body_mat)
+	deck.set_meta("is_high_ground", true)
+	box(deck, Vector3(0.0, 0.42, 0.0), Vector3(width + 0.4, 0.22, width + 0.4), trim_mat)
+	var half: float = width * 0.5 - 0.45
+	for sx: float in [-half, half]:
+		for sz: float in [-half, half]:
+			static_box(parent, pos + Vector3(sx, (h - 0.7) * 0.5, sz), Vector3(0.75, h - 0.7, 0.75), body_mat)
+			if with_roof:
+				box(parent, pos + Vector3(sx, h + 1.85, sz), Vector3(0.45, 3.7, 0.45), trim_mat)
+	if with_roof:
+		box(parent, pos + Vector3(0.0, h + 3.85, 0.0), Vector3(width + 2.2, 0.55, width + 2.2), trim_mat)
+	# Walkable ramp descending smoothly to ground (slope ~22 deg).
+	var rd: Vector3 = ramp_dir.normalized()
+	var ramp_len: float = h * 2.45
+	var p_high: Vector3 = pos + rd * (width * 0.5) + Vector3(0.0, h, 0.0)
+	var p_low: Vector3 = pos + rd * (width * 0.5 + ramp_len)
+	static_ramp(parent, p_low, p_high, minf(3.6, width * 0.5), 0.5, body_mat)
+	return deck
+
+
+static func build_arch_tunnel(parent: Node3D, pos: Vector3, length: float, width: float, height: float, yaw: float, wall_mat: Material, trim_mat: Material) -> Node3D:
+	## Concealed tactical passage / underground-style tunnel with solid side walls & walkable top roof.
+	var grp := Node3D.new()
+	grp.name = "TacticalPassage"
+	grp.set_meta("is_passage", true)
+	grp.position = pos
+	grp.rotation.y = yaw
+	parent.add_child(grp)
+	static_box(grp, Vector3(-width * 0.5, height * 0.5, 0.0), Vector3(1.2, height, length), wall_mat)
+	static_box(grp, Vector3(width * 0.5, height * 0.5, 0.0), Vector3(1.2, height, length), wall_mat)
+	static_box(grp, Vector3(0.0, height + 0.45, 0.0), Vector3(width + 1.6, 0.9, length), wall_mat)
+	box(grp, Vector3(0.0, height + 0.95, 0.0), Vector3(width + 2.0, 0.25, length + 0.3), trim_mat)
+	return grp
+
+
+static func build_waterfall(parent: Node3D, pos: Vector3, width: float, height: float, col: Color, yaw: float = 0.0) -> void:
+	var wf := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(width, height, 0.35)
+	wf.mesh = bm
+	wf.position = pos + Vector3(0.0, height * 0.5, 0.0)
+	wf.rotation.y = yaw
+	wf.material_override = unshaded(col, 0.62)
+	wf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(wf)
+	add_particles(parent, pos + Vector3(0.0, 0.8, 0.0), Vector3(width * 0.5, 0.5, 1.5), col.lightened(0.35), 14, Vector3.UP, Vector3(0.0, 0.8, 0.0), 0.6, 1.6, 2.2, 0.55)
+
+
+static func spawn_loot_chest(parent: Node3D, pos: Vector3, accent_col: Color) -> ArenaLootChest:
+	var chest := ArenaLootChest.new()
+	chest.name = "LootChest"
+	chest.set_meta("is_loot_chest", true)
+	chest.position = pos
+	parent.add_child(chest)
+	chest.setup(accent_col)
+	return chest
+
+
 static func waist_cover(parent: Node3D, pos: Vector3, sz: Vector3, yaw: float, mat: Material, trim_mat: Material) -> StaticBody3D:
 	var sb := static_box(parent, Vector3(pos.x, sz.y * 0.5, pos.z), sz, mat, yaw)
-	box(sb, Vector3(0.0, sz.y * 0.5 + 0.08, 0.0), Vector3(sz.x + 0.14, 0.16, sz.z + 0.14), trim_mat)
+	box(sb, Vector3(0.0, sz.y * 0.5 + 0.08, 0.0), Vector3(sz.x + 0.16, 0.16, sz.z + 0.16), trim_mat)
 	return sb
 
 
@@ -269,7 +286,7 @@ static func torus(parent: Node3D, pos: Vector3, r: float, tube: float, mat: Mate
 	var tm := TorusMesh.new()
 	tm.inner_radius = maxf(0.1, r - tube)
 	tm.outer_radius = r + tube
-	tm.rings = 40
+	tm.rings = 48
 	tm.ring_segments = 6
 	mi.mesh = tm
 	mi.position = pos
@@ -308,6 +325,27 @@ static func crystal(parent: Node3D, pos: Vector3, r: float, h: float, mat: Mater
 	return mi
 
 
+static func scatter_multimesh_cyls(parent: Node3D, transforms: Array[Transform3D], top_r: float, bot_r: float, h: float, segs: int, mat: Material) -> MultiMeshInstance3D:
+	## Single-draw-call batched MultiMesh instancing for bamboo stalks, pine trunks/cones, or decorative pillars.
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = transforms.size()
+	var cm := CylinderMesh.new()
+	cm.top_radius = top_r
+	cm.bottom_radius = bot_r
+	cm.height = h
+	cm.radial_segments = segs
+	mm.mesh = cm
+	for i: int in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.visibility_range_end = 175.0
+	parent.add_child(mmi)
+	return mmi
+
+
 static func add_drifter(node: Node3D, bob_amp: float, bob_spd: float, rot_spd: float, drift_axis: Vector3 = Vector3.ZERO, drift_amp: float = 0.0, drift_spd: float = 0.2, phase: float = 0.0) -> void:
 	var drifter := ArenaDrifter.new()
 	drifter.bob_amplitude = bob_amp
@@ -337,9 +375,10 @@ static func add_particles(parent: Node3D, pos: Vector3, extents: Vector3, col: C
 	p.gravity = grav
 	p.initial_velocity_min = spd_min
 	p.initial_velocity_max = spd_max
+	p.visibility_range_end = 140.0
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3.ONE * size
-	mesh.material = unshaded(col, 0.92)
+	mesh.material = unshaded(col, 0.90)
 	p.mesh = mesh
 	p.position = pos
 	p.emitting = true

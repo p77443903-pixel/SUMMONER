@@ -1,262 +1,326 @@
 class_name ArenaRealmsA
 extends RefCounted
-## Handcrafted "Anime x BGMI" ~65x65 arena builders for:
-## 1. Heaven Kingdom (GOD's Realm)
-## 2. Dark Haunted World (GHOST's Realm)
-## 3. Shadow Guild (ASSASSIN's Realm)
+## Handcrafted 220m x 220m battle royale arenas:
+## 01. Heaven Kingdom — The Celestial Throne
+## 02. Dark Haunted World — The Forgotten Bell Tower
+## 03. Shadow Guild — The Obsidian Guild Sanctum
 
 
 # =========================================================================
-# 1. HEAVEN KINGDOM — Celestial Anime Sanctuary
+# 01. HEAVEN KINGDOM — THE CELESTIAL THRONE
 # =========================================================================
 
-static func build_heaven_kingdom(root: Node3D, radius: float, m_marble: ShaderMaterial, m_gold: ShaderMaterial, m_cyan: ShaderMaterial) -> void:
-	var m_cloud := ArenaBuilder.toon(Color(0.98, 0.96, 0.92), Color(0.84, 0.80, 0.90), Color(1.0, 0.92, 0.72), 0.14, 0.25)
-	var m_gold_emit := ArenaBuilder.toon(Color(1.0, 0.82, 0.26), Color(0.72, 0.52, 0.14), Color(1.0, 0.78, 0.22), 1.25, 0.3)
+static func build_heaven_kingdom(root: Node3D, _radius: float, m_marble: ShaderMaterial, m_gold: ShaderMaterial, m_cyan: ShaderMaterial) -> void:
+	var m_cloud := ArenaBuilder.toon(Color(0.98, 0.96, 0.92), Color(0.84, 0.80, 0.90), Color(1.0, 0.92, 0.72), 0.16, 0.25)
+	var m_sun_disc := ArenaBuilder.unshaded(Color(1.0, 0.95, 0.72), 0.96)
+	var m_gold_emit := ArenaBuilder.toon(Color(1.0, 0.82, 0.26), Color(0.70, 0.50, 0.12), Color(1.0, 0.78, 0.20), 1.3, 0.30)
 
-	# Etched cyan-gold arcane floor rune rings.
-	ArenaBuilder.torus(root, Vector3(0.0, 0.05, 0.0), 9.6, 0.24, m_gold)
-	ArenaBuilder.torus(root, Vector3(0.0, 0.06, 0.0), 18.8, 0.22, m_cyan)
-	ArenaBuilder.torus(root, Vector3(0.0, 0.06, 0.0), radius - 1.1, 0.44, m_gold)
+	# Massive Luminous Sun in the distant North celestial sky.
+	ArenaBuilder.sphere(root, Vector3(0.0, 48.0, -175.0), 26.0, Vector3(1.0, 1.0, 0.18), m_sun_disc)
 
-	# Central Multi-Tiered Sunfire Altar (high-ground at y = 2.0m, r = 5.8m, exact collider match).
-	var altar := ArenaBuilder.static_cyl(root, Vector3(0.0, 1.0, 0.0), 5.8, 5.8, 2.0, 20, m_marble)
-	ArenaBuilder.torus(altar, Vector3(0.0, 1.02, 0.0), 5.82, 0.24, m_gold)
-	ArenaBuilder.torus(altar, Vector3(0.0, 1.06, 0.0), 3.2, 0.20, m_cyan)
-	var sun_core := ArenaBuilder.crystal(root, Vector3(0.0, 4.5, 0.0), 1.05, 2.6, m_gold_emit)
-	ArenaBuilder.add_drifter(sun_core, 0.35, 1.6, 0.85, Vector3.ZERO, 0.0, 0.0, 0.4)
+	# Glowing sun-shaped arcane floor rune rings.
+	ArenaBuilder.torus(root, Vector3(0.0, 0.06, 0.0), 18.5, 0.38, m_gold)
+	ArenaBuilder.torus(root, Vector3(0.0, 0.06, 0.0), 42.0, 0.32, m_cyan)
+	ArenaBuilder.torus(root, Vector3(0.0, 0.06, 0.0), 72.0, 0.30, m_gold)
 
-	# 4 Wide Stone Staircase/Ramps (N, S, E, W) leading smoothly onto Sunfire Altar.
+	# Central 30x30 Hot-Drop Landmark: THE CELESTIAL THRONE.
+	var throne_base := ArenaBuilder.static_box(root, Vector3(0.0, 1.4, 0.0), Vector3(30.0, 2.8, 30.0), m_marble)
+	throne_base.set_meta("is_high_ground", true)
+	ArenaBuilder.box(root, Vector3(0.0, 2.86, 0.0), Vector3(30.8, 0.24, 30.8), m_gold)
+	# Grand elevated golden throne dais at North edge of central platform.
+	ArenaBuilder.static_box(root, Vector3(0.0, 3.6, -9.5), Vector3(10.0, 1.6, 6.2), m_gold)
+	ArenaBuilder.static_box(root, Vector3(0.0, 6.8, -11.5), Vector3(5.6, 5.2, 1.6), m_gold)
+	ArenaBuilder.static_box(root, Vector3(-2.6, 5.1, -9.5), Vector3(1.1, 1.8, 3.8), m_gold)
+	ArenaBuilder.static_box(root, Vector3(2.6, 5.1, -9.5), Vector3(1.1, 1.8, 3.8), m_gold)
+	var sun_halo := ArenaBuilder.torus(root, Vector3(0.0, 8.6, -11.5), 4.6, 0.36, m_gold_emit)
+	sun_halo.rotation.x = PI * 0.5
+	sun_halo.scale = Vector3(1.0, 1.0, 1.0)
+	var orb := ArenaBuilder.crystal(root, Vector3(0.0, 10.6, 0.0), 1.8, 4.2, m_cyan)
+	ArenaBuilder.add_drifter(orb, 0.55, 1.5, 0.75, Vector3.ZERO, 0.0, 0.0, 0.3)
+
+	# 4 Wide Golden Ramps (N, S, E, W) connecting ground -> Celestial Throne.
 	for dir: Vector3 in [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
-		var p_low: Vector3 = dir * 11.6
-		var p_high: Vector3 = dir * 5.6 + Vector3(0.0, 2.0, 0.0)
-		var ramp := ArenaBuilder.static_ramp(root, p_low, p_high, 3.4, 0.5, m_marble)
-		# Golden curb trim visually highlighting walkable ramps.
-		ArenaBuilder.box(ramp, Vector3(-1.72, 0.14, 0.0), Vector3(0.18, 0.22, 6.4), m_gold)
-		ArenaBuilder.box(ramp, Vector3(1.72, 0.14, 0.0), Vector3(0.18, 0.22, 6.4), m_gold)
+		var p_low: Vector3 = dir * 23.0
+		var p_high: Vector3 = dir * 14.8 + Vector3(0.0, 2.8, 0.0)
+		var r := ArenaBuilder.static_ramp(root, p_low, p_high, 4.8, 0.55, m_marble)
+		ArenaBuilder.box(r, Vector3(-2.45, 0.16, 0.0), Vector3(0.24, 0.28, 8.8), m_gold)
+		ArenaBuilder.box(r, Vector3(2.45, 0.16, 0.0), Vector3(0.24, 0.28, 8.8), m_gold)
 
-	# 2 Secondary Flanking Celestial Platforms (W/E elevated sniper/duel ledges).
-	for side: float in [-1.0, 1.0]:
-		var plat_x: float = side * 19.5
-		ArenaBuilder.static_box(root, Vector3(plat_x, 0.85, 0.0), Vector3(6.8, 1.7, 9.0), m_marble)
-		ArenaBuilder.box(root, Vector3(plat_x, 1.74, 0.0), Vector3(7.1, 0.18, 9.3), m_gold)
-		ArenaBuilder.static_ramp(root, Vector3(plat_x, 0.0, 9.6), Vector3(plat_x, 1.7, 4.4), 3.0, 0.45, m_marble)
+	# 4 Surrounding Marble Watchtowers (Elevated Tactical Positions) + Celestial Bridges!
+	var tower_pts: Array = [
+		[Vector3(-42, 0, -42), Vector3(0, 0, 1)],
+		[Vector3(42, 0, -42), Vector3(0, 0, 1)],
+		[Vector3(-42, 0, 42), Vector3(0, 0, -1)],
+		[Vector3(42, 0, 42), Vector3(0, 0, -1)],
+	]
+	for tp: Array in tower_pts:
+		ArenaBuilder.build_watchtower(root, tp[0] as Vector3, 5.2, 10.0, m_marble, m_gold, tp[1] as Vector3, true)
+	# Elevated celestial bridges connecting North, West & East tower pairs (leaving South spawn view unobstructed).
+	ArenaBuilder.build_bridge(root, Vector3(-37.0, 5.2, -42.0), Vector3(37.0, 5.2, -42.0), 4.2, m_marble, m_gold)
+	ArenaBuilder.build_bridge(root, Vector3(-42.0, 5.2, -37.0), Vector3(-42.0, 5.2, 37.0), 4.2, m_marble, m_gold)
+	ArenaBuilder.build_bridge(root, Vector3(42.0, 5.2, -37.0), Vector3(42.0, 5.2, 37.0), 4.2, m_marble, m_gold)
 
-	# Broken Golden Colonnade Pillars (tactical cover around mid-ring).
-	for i: int in range(8):
-		var a: float = (float(i) / 8.0) * TAU + 0.39
-		var px: float = cos(a) * 14.8
-		var pz: float = sin(a) * 14.8
-		var h: float = 4.8 if i % 2 == 0 else 2.2
-		var pil := ArenaBuilder.static_cyl(root, Vector3(px, h * 0.5, pz), 0.72, 0.88, h, 8, m_marble)
-		ArenaBuilder.box(pil, Vector3(0.0, h * 0.5 + 0.18, 0.0), Vector3(1.9, 0.36, 1.9), m_gold)
+	# 2 Concealed Tactical Side Passages beneath elevated platforms (W & E flanks).
+	ArenaBuilder.build_arch_tunnel(root, Vector3(-29.0, 0.0, 0.0), 22.0, 6.2, 4.2, 0.0, m_marble, m_gold)
+	ArenaBuilder.build_arch_tunnel(root, Vector3(29.0, 0.0, 0.0), 22.0, 6.2, 4.2, 0.0, m_marble, m_gold)
 
-	# Waist-high carved marble cover blocks framing outer flanking lanes.
-	for cw: Array in [
-		[Vector3(-7.5, 0.0, 13.5), Vector3(3.8, 1.25, 0.9), 0.28],
-		[Vector3(7.5, 0.0, 13.5), Vector3(3.8, 1.25, 0.9), -0.28],
-		[Vector3(-7.5, 0.0, -13.5), Vector3(3.8, 1.25, 0.9), -0.28],
-		[Vector3(7.5, 0.0, -13.5), Vector3(3.8, 1.25, 0.9), 0.28],
+	# 12 Broken Divine Colonnade Pillars (tactical cover ring).
+	for i: int in range(12):
+		var a: float = (float(i) / 12.0) * TAU + 0.26
+		var r_pos: float = 54.0 if i % 2 == 0 else 28.0
+		var px: float = cos(a) * r_pos
+		var pz: float = sin(a) * r_pos
+		if absf(px) < 16.0 and absf(pz) > 22.0 and absf(pz) < 42.0:
+			continue
+		var h: float = 7.5 if i % 2 == 0 else 3.2
+		var pil := ArenaBuilder.static_cyl(root, Vector3(px, h * 0.5, pz), 1.15, 1.35, h, 8, m_marble)
+		ArenaBuilder.box(pil, Vector3(0.0, h * 0.5 + 0.25, 0.0), Vector3(2.9, 0.5, 2.9), m_gold)
+
+	# Golden Waterfalls cascading off outer floating sanctuary edges!
+	for w_pos: Array in [
+		[Vector3(-68.0, 0.0, -68.0), 0.78],
+		[Vector3(68.0, 0.0, -68.0), -0.78],
+		[Vector3(0.0, 0.0, -104.0), 0.0],
 	]:
-		ArenaBuilder.waist_cover(root, cw[0] as Vector3, cw[1] as Vector3, float(cw[2]), m_marble, m_gold)
+		ArenaBuilder.build_waterfall(root, w_pos[0] as Vector3, 9.0, 26.0, Color(1.0, 0.86, 0.34), float(w_pos[1]))
 
-	# 4 Outer Floating Crystal Monoliths (bobbing/rotating cyan crystals).
-	for c_idx: int in range(4):
-		var corner: Vector2 = [Vector2(-19.5, -19.5), Vector2(19.5, -19.5), Vector2(-19.5, 19.5), Vector2(19.5, 19.5)][c_idx]
-		var mon := ArenaBuilder.static_cyl(root, Vector3(corner.x, 3.0, corner.y), 1.0, 1.35, 6.0, 8, m_marble)
-		ArenaBuilder.box(mon, Vector3(0.0, 3.15, 0.0), Vector3(2.8, 0.45, 2.8), m_gold)
-		var cry := ArenaBuilder.crystal(root, Vector3(corner.x, 8.2, corner.y), 1.05, 3.0, m_cyan)
-		ArenaBuilder.add_drifter(cry, 0.6, 1.4, 0.7, Vector3.ZERO, 0.0, 0.0, float(c_idx) * 1.4)
+	# 6 Loot Chests (2 hot-drop on Throne + 4 at Marble Towers).
+	for lp: Vector3 in [
+		Vector3(-9.0, 2.8, 4.0), Vector3(9.0, 2.8, 4.0),
+		Vector3(-42.0, 5.2, -42.0), Vector3(42.0, 5.2, -42.0),
+		Vector3(-42.0, 5.2, 42.0), Vector3(42.0, 5.2, 42.0),
+	]:
+		ArenaBuilder.spawn_loot_chest(root, lp, Color(1.0, 0.84, 0.24))
 
-	# Decorative Floating Sky-Islands + Drifting White/Gold Anime Clouds outside boundary.
-	for i: int in range(6):
-		var ang: float = (float(i) / 6.0) * TAU + 0.25
-		var dist: float = 44.0 + float(i % 2) * 8.0
-		var iy: float = 5.0 + float(i % 3) * 4.5
+	# Distant floating kingdoms & volumetric-style low-poly clouds.
+	for i: int in range(8):
+		var ang: float = (float(i) / 8.0) * TAU + 0.2
+		var d: float = 135.0 + float(i % 2) * 24.0
 		var isl := Node3D.new()
-		isl.position = Vector3(cos(ang) * dist, iy, sin(ang) * dist)
+		isl.position = Vector3(cos(ang) * d, 16.0 + float(i % 3) * 10.0, sin(ang) * d)
 		root.add_child(isl)
 		var base := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 4.6
-		cm.bottom_radius = 0.8
-		cm.height = 5.4
+		cm.top_radius = 12.0
+		cm.bottom_radius = 2.0
+		cm.height = 14.0
 		cm.radial_segments = 8
 		base.mesh = cm
 		base.material_override = m_marble
 		isl.add_child(base)
-		ArenaBuilder.box(isl, Vector3(0.0, 2.9, 0.0), Vector3(5.6, 0.45, 5.6), m_gold)
-		ArenaBuilder.crystal(isl, Vector3(0.0, 5.8, 0.0), 0.9, 2.5, m_cyan)
-		ArenaBuilder.add_drifter(isl, 0.9, 0.55, 0.08, Vector3.ZERO, 0.0, 0.0, float(i))
+		ArenaBuilder.box(isl, Vector3(0.0, 7.6, 0.0), Vector3(13.0, 1.2, 13.0), m_gold)
+		ArenaBuilder.crystal(isl, Vector3(0.0, 14.5, 0.0), 2.2, 6.2, m_cyan)
+		ArenaBuilder.add_drifter(isl, 1.8, 0.4, 0.06, Vector3.ZERO, 0.0, 0.0, float(i))
 
-	for i: int in range(8):
-		var ang: float = (float(i) / 8.0) * TAU
-		var cl := Node3D.new()
-		cl.position = Vector3(cos(ang) * 54.0, 16.0 + float(i % 3) * 3.5, sin(ang) * 54.0)
-		root.add_child(cl)
-		ArenaBuilder.sphere(cl, Vector3.ZERO, 2.8, Vector3(1.8, 0.65, 1.0), m_cloud)
-		ArenaBuilder.sphere(cl, Vector3(2.8, -0.3, 0.4), 2.1, Vector3(1.5, 0.55, 1.0), m_cloud)
-		ArenaBuilder.sphere(cl, Vector3(-2.6, -0.2, -0.3), 2.0, Vector3(1.4, 0.55, 1.0), m_cloud)
-		ArenaBuilder.add_drifter(cl, 0.45, 0.4, 0.0, Vector3(cos(ang + 1.5), 0.0, sin(ang + 1.5)), 4.5, 0.16, float(i))
-
-	# Rising golden mana motes.
-	ArenaBuilder.add_particles(root, Vector3(0.0, 1.2, 0.0), Vector3(24.0, 0.8, 24.0), Color(1.0, 0.88, 0.36), 34, Vector3.UP, Vector3(0.0, 0.65, 0.0), 0.5, 1.4, 3.6, 0.22)
-
-
-# =========================================================================
-# 2. DARK HAUNTED WORLD — Cursed Anime Graveyard
-# =========================================================================
-
-static func build_dark_haunted_world(root: Node3D, radius: float, m_purple: ShaderMaterial, m_teal: ShaderMaterial) -> void:
-	var m_stone := ArenaBuilder.toon(Color(0.28, 0.29, 0.37), Color(0.14, 0.14, 0.24), Color.BLACK, 0.0, 0.16)
-	var m_dark := ArenaBuilder.toon(Color(0.12, 0.11, 0.18), Color(0.06, 0.05, 0.11), Color.BLACK, 0.0, 0.20)
-	var m_lantern := ArenaBuilder.unshaded(Color(0.72, 0.34, 1.0), 0.95)
-	var m_curse_patch := ArenaBuilder.unshaded(Color(0.46, 0.18, 0.72), 0.42)
-
-	# Faint glowing cursed ground patches.
-	for cp: Vector3 in [Vector3(-9.0, 0.06, 6.5), Vector3(9.5, 0.06, 7.0), Vector3(-11.0, 0.06, -9.5), Vector3(11.0, 0.06, -9.0)]:
-		var patch := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 2.8
-		cm.bottom_radius = 2.8
-		cm.height = 0.06
-		cm.radial_segments = 12
-		patch.mesh = cm
-		patch.position = cp
-		patch.material_override = m_curse_patch
-		root.add_child(patch)
-
-	# Central Landmark: Cracked Cursed Well / Altar.
-	ArenaBuilder.static_cyl(root, Vector3(0.0, 0.65, 0.0), 3.3, 3.6, 1.3, 12, m_stone)
-	ArenaBuilder.torus(root, Vector3(0.0, 1.32, 0.0), 2.75, 0.34, m_purple)
-	var well_pit := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 2.45
-	pm.bottom_radius = 2.45
-	pm.height = 0.15
-	pm.radial_segments = 16
-	well_pit.mesh = pm
-	well_pit.position = Vector3(0.0, 1.28, 0.0)
-	well_pit.material_override = m_teal
-	root.add_child(well_pit)
-	for gp: Vector3 in [Vector3(-2.6, 2.2, 2.0), Vector3(2.6, 2.2, 2.0), Vector3(-2.6, 2.2, -2.0), Vector3(2.6, 2.2, -2.0)]:
-		ArenaBuilder.static_box(root, gp, Vector3(0.75, 4.4, 0.75), m_stone)
-	var soul_orb := ArenaBuilder.crystal(root, Vector3(0.0, 3.4, 0.0), 0.75, 1.8, m_teal)
-	ArenaBuilder.add_drifter(soul_orb, 0.4, 1.8, 0.9, Vector3.ZERO, 0.0, 0.0, 0.0)
-
-	# 2 Raised Ruined Chapel Platforms (High-Ground Flanking Ledges with walkable ramps).
-	for side: float in [-1.0, 1.0]:
-		var px: float = side * 17.5
-		ArenaBuilder.static_box(root, Vector3(px, 1.2, -2.0), Vector3(7.6, 2.4, 10.5), m_stone)
-		ArenaBuilder.box(root, Vector3(px, 2.44, -2.0), Vector3(8.0, 0.18, 10.9), m_purple)
-		# Gothic ruined back pillars on the chapel ledge.
-		ArenaBuilder.static_box(root, Vector3(px + side * 2.8, 4.2, -5.8), Vector3(1.1, 3.6, 1.1), m_dark)
-		ArenaBuilder.static_box(root, Vector3(px + side * 2.8, 4.6, 1.8), Vector3(1.1, 4.4, 1.1), m_dark)
-		ArenaBuilder.static_ramp(root, Vector3(px, 0.0, 9.6), Vector3(px, 2.4, 3.2), 3.2, 0.5, m_stone)
-
-	# Weathered Tombstones & Stone Crypt Walls (waist-high tactical cover).
-	for gp: Vector3 in [
-		Vector3(-9.5, 0.0, 11.5), Vector3(9.5, 0.0, 11.5),
-		Vector3(-8.5, 0.0, -4.5), Vector3(8.5, 0.0, -4.5),
-		Vector3(-12.0, 0.0, -15.5), Vector3(12.0, 0.0, -15.5),
-	]:
-		var st := ArenaBuilder.waist_cover(root, gp, Vector3(2.2, 1.55, 0.65), 0.18 if gp.x < 0.0 else -0.18, m_stone, m_purple)
-		ArenaBuilder.box(st, Vector3(0.0, 0.15, 0.36), Vector3(0.55, 0.72, 0.08), m_teal)
-
-	# Stone crypt L-walls framing flanking lanes.
-	for cw: Array in [
-		[Vector3(-7.0, 0.0, 5.2), Vector3(4.2, 1.3, 0.8), 0.0],
-		[Vector3(7.0, 0.0, 5.2), Vector3(4.2, 1.3, 0.8), 0.0],
-		[Vector3(-6.2, 0.0, -12.0), Vector3(4.0, 1.4, 0.85), -0.35],
-		[Vector3(6.2, 0.0, -12.0), Vector3(4.0, 1.4, 0.85), 0.35],
-	]:
-		ArenaBuilder.waist_cover(root, cw[0] as Vector3, cw[1] as Vector3, float(cw[2]), m_stone, m_purple)
-
-	# Twisted Dead Trees with glowing violet spirit-lanterns around perimeter.
 	for i: int in range(10):
-		var ang: float = (float(i) / 10.0) * TAU + 0.32
-		var pos := Vector3(cos(ang) * (radius - 4.4), 0.0, sin(ang) * (radius - 4.4))
-		var tree := CorruptedTree.new()
-		tree.tree_scale = 1.25
-		tree.position = pos
-		tree.rotation.y = ang
-		root.add_child(tree)
-		var lantern := ArenaBuilder.sphere(root, pos + Vector3(-cos(ang) * 1.1, 3.3, -sin(ang) * 1.1), 0.34, Vector3(0.9, 1.25, 0.9), m_lantern)
-		ArenaBuilder.add_drifter(lantern, 0.25, 2.0, 0.0, Vector3.ZERO, 0.0, 0.0, float(i) * 0.9)
+		var ang: float = (float(i) / 10.0) * TAU
+		var cl := Node3D.new()
+		cl.position = Vector3(cos(ang) * 155.0, 38.0 + float(i % 3) * 8.0, sin(ang) * 155.0)
+		root.add_child(cl)
+		ArenaBuilder.sphere(cl, Vector3.ZERO, 9.0, Vector3(2.2, 0.65, 1.1), m_cloud)
+		ArenaBuilder.sphere(cl, Vector3(9.5, -1.0, 1.2), 6.5, Vector3(1.8, 0.55, 1.0), m_cloud)
+		ArenaBuilder.add_drifter(cl, 0.8, 0.3, 0.0, Vector3(cos(ang + 1.5), 0.0, sin(ang + 1.5)), 8.0, 0.12, float(i))
 
-	# Floating blue-purple hitodama (anime spirit flames).
-	for i: int in range(8):
-		var ang: float = (float(i) / 8.0) * TAU
-		var d: float = 10.5 + float(i % 2) * 5.0
-		var col: Color = Color(0.28, 0.96, 0.92) if i % 2 == 0 else Color(0.68, 0.32, 1.0)
-		var flame := ArenaBuilder.sphere(root, Vector3(cos(ang) * d, 2.0 + float(i % 3) * 0.9, sin(ang) * d), 0.32, Vector3(0.85, 1.3, 0.85), ArenaBuilder.unshaded(col, 0.9))
-		ArenaBuilder.add_drifter(flame, 0.65, 1.6, 0.0, Vector3(0.6, 0.0, 0.6), 1.4, 0.45, float(i) * 1.1)
-
-	ArenaBuilder.add_particles(root, Vector3(0.0, 1.4, 0.0), Vector3(24.0, 1.2, 24.0), Color(0.32, 0.96, 0.88), 28, Vector3.UP, Vector3(0.0, 0.45, 0.0), 0.4, 1.1, 3.4, 0.22)
+	# Floating golden dust & luminous feathers.
+	ArenaBuilder.add_particles(root, Vector3(0.0, 3.5, 0.0), Vector3(70.0, 2.5, 70.0), Color(1.0, 0.88, 0.36), 44, Vector3.UP, Vector3(0.0, 0.55, 0.0), 0.6, 1.6, 4.2, 0.28)
+	ArenaBuilder.add_particles(root, Vector3(0.0, 12.0, 0.0), Vector3(60.0, 5.0, 60.0), Color(0.98, 0.98, 1.0), 22, Vector3(0.6, -1.0, 0.2), Vector3(0.15, -0.25, 0.0), 0.8, 1.6, 5.5, 0.34)
 
 
 # =========================================================================
-# 3. SHADOW GUILD — Moonlit Shinobi Keep
+# 02. DARK HAUNTED WORLD — THE FORGOTTEN BELL TOWER
+# =========================================================================
+
+static func build_dark_haunted_world(root: Node3D, _radius: float, m_purple: ShaderMaterial, m_teal: ShaderMaterial) -> void:
+	var m_stone := ArenaBuilder.toon(Color(0.26, 0.27, 0.36), Color(0.12, 0.12, 0.22), Color.BLACK, 0.0, 0.16)
+	var m_dark := ArenaBuilder.toon(Color(0.11, 0.10, 0.18), Color(0.05, 0.05, 0.11), Color.BLACK, 0.0, 0.20)
+	var m_crimson_moon := ArenaBuilder.unshaded(Color(0.96, 0.24, 0.28), 0.96)
+	var m_fog_plane := ArenaBuilder.unshaded(Color(0.32, 0.20, 0.52), 0.18)
+
+	# Oversized Crimson Moon + Distant Ruined Castles!
+	ArenaBuilder.sphere(root, Vector3(0.0, 46.0, -172.0), 28.0, Vector3(1.0, 1.0, 0.18), m_crimson_moon)
+	for i: int in range(6):
+		var ang: float = (float(i) / 6.0) * TAU + 0.4
+		var cp: Vector3 = Vector3(cos(ang) * 142.0, 0.0, sin(ang) * 142.0)
+		ArenaBuilder.box(root, cp + Vector3(0.0, 16.0, 0.0), Vector3(16.0, 32.0, 12.0), m_dark)
+		ArenaBuilder.box(root, cp + Vector3(-6.0, 26.0, 0.0), Vector3(5.0, 18.0, 5.0), m_dark)
+		ArenaBuilder.box(root, cp + Vector3(6.0, 22.0, 0.0), Vector3(5.0, 14.0, 5.0), m_dark)
+
+	# Central 30x30 Hot-Drop Landmark: THE FORGOTTEN BELL TOWER.
+	var base := ArenaBuilder.static_box(root, Vector3(0.0, 1.5, 0.0), Vector3(30.0, 3.0, 30.0), m_stone)
+	base.set_meta("is_high_ground", true)
+	ArenaBuilder.box(root, Vector3(0.0, 3.08, 0.0), Vector3(30.8, 0.24, 30.8), m_purple)
+	# Giant central haunted belfry tower (walkable arch through base, soaring bell & spectral glow above!).
+	for sx: float in [-4.8, 4.8]:
+		for sz: float in [-4.8, 4.8]:
+			ArenaBuilder.static_box(root, Vector3(sx, 11.5, sz), Vector3(2.2, 17.0, 2.2), m_dark)
+	ArenaBuilder.box(root, Vector3(0.0, 20.5, 0.0), Vector3(13.6, 1.8, 13.6), m_stone)
+	ArenaBuilder.box(root, Vector3(0.0, 25.0, 0.0), Vector3(8.4, 8.2, 8.4), m_dark)
+	ArenaBuilder.sphere(root, Vector3(0.0, 15.2, 0.0), 2.4, Vector3(1.0, 1.35, 1.0), m_purple)
+	var ghost_bell := ArenaBuilder.crystal(root, Vector3(0.0, 11.0, 0.0), 1.4, 3.4, m_teal)
+	ArenaBuilder.add_drifter(ghost_bell, 0.45, 1.8, 0.9, Vector3.ZERO, 0.0, 0.0, 0.0)
+
+	# 4 Wide Collapsed Building Ramps onto central Bell Tower courtyard.
+	for dir: Vector3 in [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
+		ArenaBuilder.static_ramp(root, dir * 23.5, dir * 14.8 + Vector3(0.0, 3.0, 0.0), 4.6, 0.55, m_stone)
+
+	# 4 Elevated Gothic Rooftop Towers + Broken Bridges!
+	for tp: Array in [
+		[Vector3(-46, 0, -40), Vector3(0, 0, 1)],
+		[Vector3(46, 0, -40), Vector3(0, 0, 1)],
+		[Vector3(-46, 0, 40), Vector3(0, 0, -1)],
+		[Vector3(46, 0, 40), Vector3(0, 0, -1)],
+	]:
+		ArenaBuilder.build_watchtower(root, tp[0] as Vector3, 4.8, 10.5, m_stone, m_purple, tp[1] as Vector3, true)
+	ArenaBuilder.build_bridge(root, Vector3(-40.5, 4.8, -40.0), Vector3(-12.0, 4.8, -40.0), 3.8, m_stone, m_purple)
+	ArenaBuilder.build_bridge(root, Vector3(12.0, 4.8, -40.0), Vector3(40.5, 4.8, -40.0), 3.8, m_stone, m_purple)
+
+	# 2 Concealed Underground-Style Crypt Passages (W & E flanks).
+	ArenaBuilder.build_arch_tunnel(root, Vector3(-30.0, 0.0, 0.0), 26.0, 6.4, 4.4, 0.0, m_dark, m_purple)
+	ArenaBuilder.build_arch_tunnel(root, Vector3(30.0, 0.0, 0.0), 26.0, 6.4, 4.4, 0.0, m_dark, m_purple)
+
+	# Broken Cathedral Walls & Graveyard Tombstones (12+ low/mid tactical cover pieces).
+	for i: int in range(12):
+		var a: float = (float(i) / 12.0) * TAU + 0.15
+		var d: float = 52.0 if i % 2 == 0 else 28.0
+		var pos := Vector3(cos(a) * d, 0.0, sin(a) * d)
+		var st := ArenaBuilder.waist_cover(root, pos, Vector3(4.2, 1.8, 1.0), -a, m_stone, m_purple)
+		ArenaBuilder.box(st, Vector3(0.0, 0.15, 0.56), Vector3(0.8, 0.9, 0.12), m_teal)
+
+	# 20 Twisted Dead Trees + cyan spectral lanterns batched around outer ring.
+	for i: int in range(16):
+		var a: float = (float(i) / 16.0) * TAU + 0.2
+		var d: float = 76.0 + float(i % 2) * 14.0
+		var pos := Vector3(cos(a) * d, 0.0, sin(a) * d)
+		var tree := CorruptedTree.new()
+		tree.tree_scale = 1.65
+		tree.position = pos
+		tree.rotation.y = a
+		root.add_child(tree)
+		if i % 2 == 0:
+			ArenaBuilder.sphere(root, pos + Vector3(-cos(a) * 1.6, 4.6, -sin(a) * 1.6), 0.52, Vector3(0.85, 1.3, 0.85), m_teal)
+
+	# Controlled low-cost translucent ground fog planes.
+	for fp: Vector3 in [Vector3(-42, 0.55, 12), Vector3(42, 0.55, 12), Vector3(0, 0.55, -52), Vector3(0, 0.55, 56)]:
+		var plane := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(36.0, 28.0)
+		plane.mesh = pm
+		plane.position = fp
+		plane.material_override = m_fog_plane
+		plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(plane)
+
+	# 6 Loot Chests (2 at Forgotten Bell Tower + 4 at Gothic Rooftops).
+	for lp: Vector3 in [
+		Vector3(-9.5, 3.0, 6.0), Vector3(9.5, 3.0, 6.0),
+		Vector3(-46.0, 4.8, -40.0), Vector3(46.0, 4.8, -40.0),
+		Vector3(-46.0, 4.8, 40.0), Vector3(46.0, 4.8, 40.0),
+	]:
+		ArenaBuilder.spawn_loot_chest(root, lp, Color(0.28, 0.96, 0.88))
+
+	# Floating blue spirits & black ash particles.
+	ArenaBuilder.add_particles(root, Vector3(0.0, 2.5, 0.0), Vector3(68.0, 2.0, 68.0), Color(0.28, 0.96, 0.92), 38, Vector3.UP, Vector3(0.0, 0.45, 0.0), 0.5, 1.3, 4.0, 0.30)
+	ArenaBuilder.add_particles(root, Vector3(0.0, 10.0, 0.0), Vector3(68.0, 4.0, 68.0), Color(0.10, 0.08, 0.14), 26, Vector3(0.5, -1.0, 0.2), Vector3(0.0, -0.35, 0.0), 0.8, 1.8, 4.8, 0.26)
+
+
+# =========================================================================
+# 03. SHADOW GUILD — THE OBSIDIAN GUILD SANCTUM
 # =========================================================================
 
 static func build_shadow_guild(root: Node3D, radius: float, m_slate: ShaderMaterial, m_crimson: ShaderMaterial, m_glow: ShaderMaterial) -> void:
 	var m_dark := ArenaBuilder.toon(Color(0.09, 0.10, 0.16), Color(0.05, 0.05, 0.11), Color.BLACK, 0.0, 0.24)
 	var m_wood := ArenaBuilder.toon(Color(0.26, 0.17, 0.14), Color(0.14, 0.08, 0.07), Color.BLACK, 0.0, 0.12)
+	var m_bamboo := ArenaBuilder.toon(Color(0.18, 0.46, 0.24), Color(0.08, 0.22, 0.12), Color.BLACK, 0.0, 0.14)
 	var m_moon := ArenaBuilder.unshaded(Color(0.94, 0.96, 1.0), 0.98)
-	var m_chochin := ArenaBuilder.unshaded(Color(1.0, 0.34, 0.18), 0.95)
+	var m_peak := ArenaBuilder.toon(Color(0.08, 0.08, 0.16), Color(0.04, 0.04, 0.10), Color.BLACK, 0.0, 0.06)
 
-	# Massive Glowing Full Moon perched dramatically in the North midnight sky!
-	ArenaBuilder.sphere(root, Vector3(0.0, 16.5, -56.0), 11.2, Vector3(1.0, 1.0, 0.18), m_moon)
+	# Giant Pale Moon & Silhouetted Mountains in deep indigo night sky!
+	ArenaBuilder.sphere(root, Vector3(0.0, 44.0, -172.0), 26.0, Vector3(1.0, 1.0, 0.18), m_moon)
+	for i: int in range(10):
+		var a: float = (float(i) / 10.0) * TAU + 0.1
+		var pk := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 2.5
+		cm.bottom_radius = 26.0
+		cm.height = 46.0 + float(i % 3) * 18.0
+		cm.radial_segments = 6
+		pk.mesh = cm
+		pk.position = Vector3(cos(a) * 165.0, 16.0, sin(a) * 165.0)
+		pk.material_override = m_peak
+		root.add_child(pk)
 
-	# Perimeter low Japanese rooftop parapets.
-	for p_info: Array in [
-		[Vector3(0, 1.0, -radius + 0.9), Vector3(radius * 2.0, 2.0, 1.6)],
-		[Vector3(0, 1.0, radius - 0.9), Vector3(radius * 2.0, 2.0, 1.6)],
-		[Vector3(-radius + 0.9, 1.0, 0), Vector3(1.6, 2.0, radius * 2.0)],
-		[Vector3(radius - 0.9, 1.0, 0), Vector3(1.6, 2.0, radius * 2.0)],
+	# Central 30x30 Hot-Drop Landmark: THE OBSIDIAN GUILD SANCTUM.
+	var sanctum := ArenaBuilder.static_box(root, Vector3(0.0, 1.5, 0.0), Vector3(30.0, 3.0, 30.0), m_dark)
+	sanctum.set_meta("is_high_ground", true)
+	ArenaBuilder.box(root, Vector3(0.0, 3.08, 0.0), Vector3(31.0, 0.26, 31.0), m_crimson)
+	# Multi-tier original keep pavilion framing central hot-drop arena.
+	for sx: float in [-7.5, 7.5]:
+		for sz: float in [-7.5, 7.5]:
+			ArenaBuilder.static_box(root, Vector3(sx, 7.5, sz), Vector3(1.8, 9.0, 1.8), m_dark)
+	ArenaBuilder.box(root, Vector3(0.0, 12.2, 0.0), Vector3(20.0, 1.2, 20.0), m_slate)
+	ArenaBuilder.box(root, Vector3(0.0, 13.0, 0.0), Vector3(22.0, 0.65, 22.0), m_crimson)
+	ArenaBuilder.box(root, Vector3(0.0, 16.2, 0.0), Vector3(11.0, 5.2, 11.0), m_dark)
+	ArenaBuilder.box(root, Vector3(0.0, 19.2, 0.0), Vector3(14.5, 0.9, 14.5), m_crimson)
+	# Original red-black guild banners with simple geometric crimson diamond accent.
+	for bx: float in [-11.0, 11.0]:
+		ArenaBuilder.box(root, Vector3(bx, 7.2, 14.8), Vector3(1.8, 6.2, 0.25), m_crimson)
+		ArenaBuilder.box(root, Vector3(bx, 7.2, 15.0), Vector3(0.7, 0.7, 0.20), m_glow)
+
+	# 4 Wide Wooden/Slate Ramps onto the Guild Sanctum.
+	for dir: Vector3 in [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
+		ArenaBuilder.static_ramp(root, dir * 23.8, dir * 14.8 + Vector3(0.0, 3.0, 0.0), 4.6, 0.50, m_wood)
+
+	# 4 Elevated Pagoda Rooftop Towers + Narrow Rooftop-to-Rooftop Bridges!
+	for tp: Array in [
+		[Vector3(-44, 0, -42), Vector3(0, 0, 1)],
+		[Vector3(44, 0, -42), Vector3(0, 0, 1)],
+		[Vector3(-44, 0, 42), Vector3(0, 0, -1)],
+		[Vector3(44, 0, 42), Vector3(0, 0, -1)],
 	]:
-		ArenaBuilder.static_box(root, p_info[0] as Vector3, p_info[1] as Vector3, m_slate)
+		ArenaBuilder.build_watchtower(root, tp[0] as Vector3, 5.0, 11.0, m_dark, m_crimson, tp[1] as Vector3, true)
+	ArenaBuilder.build_bridge(root, Vector3(-38.5, 5.0, -42.0), Vector3(38.5, 5.0, -42.0), 3.6, m_wood, m_crimson)
+	ArenaBuilder.build_bridge(root, Vector3(-44.0, 5.0, -36.5), Vector3(-44.0, 5.0, 36.5), 3.6, m_wood, m_crimson)
+	ArenaBuilder.build_bridge(root, Vector3(44.0, 5.0, -36.5), Vector3(44.0, 5.0, 36.5), 3.6, m_wood, m_crimson)
 
-	# Central Landmark: Grand Crimson Torii Gate (wide 7.8m opening so players fight right through it!).
-	ArenaBuilder.static_box(root, Vector3(-4.2, 4.1, 0.0), Vector3(1.1, 8.2, 1.1), m_crimson)
-	ArenaBuilder.static_box(root, Vector3(4.2, 4.1, 0.0), Vector3(1.1, 8.2, 1.1), m_crimson)
-	ArenaBuilder.box(root, Vector3(0.0, 7.6, 0.0), Vector3(11.6, 0.85, 1.35), m_crimson)
-	ArenaBuilder.box(root, Vector3(0.0, 8.35, 0.0), Vector3(13.2, 0.55, 1.65), m_dark)
-	ArenaBuilder.box(root, Vector3(0.0, 5.9, 0.0), Vector3(9.6, 0.48, 0.72), m_crimson)
-	ArenaBuilder.sphere(root, Vector3(-4.2, 5.4, 1.0), 0.46, Vector3(0.85, 1.25, 0.85), m_chochin)
-	ArenaBuilder.sphere(root, Vector3(4.2, 5.4, 1.0), 0.46, Vector3(0.85, 1.25, 0.85), m_chochin)
+	# 2 Underground/Hidden Side Passages beneath fortress flank walls.
+	ArenaBuilder.build_arch_tunnel(root, Vector3(-30.0, 0.0, 0.0), 26.0, 6.2, 4.4, 0.0, m_dark, m_crimson)
+	ArenaBuilder.build_arch_tunnel(root, Vector3(30.0, 0.0, 0.0), 26.0, 6.2, 4.4, 0.0, m_dark, m_crimson)
 
-	# 2 Elevated Dark-Tiled Pagoda Roof Ledges (High-Ground Flanking) + Wooden Climbable Ramps!
-	for side: float in [-1.0, 1.0]:
-		var rx: float = side * 16.5
-		ArenaBuilder.static_box(root, Vector3(rx, 1.3, 0.0), Vector3(8.2, 2.6, 12.2), m_dark)
-		ArenaBuilder.box(root, Vector3(rx, 2.68, 0.0), Vector3(9.4, 0.24, 13.4), m_slate)
-		ArenaBuilder.box(root, Vector3(rx, 2.86, 0.0), Vector3(9.6, 0.14, 13.6), m_crimson)
-		# Wooden ramp on South end (slope ~21.5 deg).
-		ArenaBuilder.static_ramp(root, Vector3(rx, 0.0, 12.6), Vector3(rx, 2.6, 6.0), 3.0, 0.42, m_wood)
-		# Hanging chochin lanterns on ledge corners.
-		for lz: float in [-5.8, 5.8]:
-			ArenaBuilder.sphere(root, Vector3(rx - side * 4.4, 3.6, lz), 0.42, Vector3(0.85, 1.25, 0.85), m_chochin)
+	# Batched MultiMesh Bamboo Forests in the 4 outer compound quadrants (1 draw call!).
+	var bamboo_xforms: Array[Transform3D] = []
+	for qx: float in [-1.0, 1.0]:
+		for qz: float in [-1.0, 1.0]:
+			for i: int in range(18):
+				var bx: float = qx * (64.0 + float(i % 6) * 5.8)
+				var bz: float = qz * (64.0 + float(i / 6) * 9.5)
+				bamboo_xforms.append(Transform3D(Basis.IDENTITY, Vector3(bx, 6.0, bz)))
+	ArenaBuilder.scatter_multimesh_cyls(root, bamboo_xforms, 0.36, 0.42, 12.0, 6, m_bamboo)
 
-	# Narrow Shadow Alleyways & Stone Courtyard Stealth Walls.
-	for sw: Array in [
-		[Vector3(-8.5, 1.5, 10.5), Vector3(1.1, 3.0, 6.4)],
-		[Vector3(8.5, 1.5, 10.5), Vector3(1.1, 3.0, 6.4)],
-		[Vector3(-8.5, 1.5, -10.5), Vector3(1.1, 3.0, 6.4)],
-		[Vector3(8.5, 1.5, -10.5), Vector3(1.1, 3.0, 6.4)],
+	# 8 Tactical Stone Courtyard Walls + Glowing Chochin Lanterns.
+	for i: int in range(8):
+		var a: float = (float(i) / 8.0) * TAU + 0.39
+		var pos := Vector3(cos(a) * 56.0, 0.0, sin(a) * 56.0)
+		ArenaBuilder.waist_cover(root, pos, Vector3(8.5, 2.2, 1.2), -a, m_dark, m_crimson)
+		ArenaBuilder.sphere(root, pos + Vector3(0.0, 3.3, 0.0), 0.56, Vector3(0.85, 1.25, 0.85), m_glow)
+
+	# Outer rooftop parapet wall.
+	for w: Array in [
+		[Vector3(0, 1.2, -radius + 1.2), Vector3(radius * 2.0, 2.4, 1.8)],
+		[Vector3(0, 1.2, radius - 1.2), Vector3(radius * 2.0, 2.4, 1.8)],
+		[Vector3(-radius + 1.2, 1.2, 0), Vector3(1.8, 2.4, radius * 2.0)],
+		[Vector3(radius - 1.2, 1.2, 0), Vector3(1.8, 2.4, radius * 2.0)],
 	]:
-		var wp: Vector3 = sw[0] as Vector3
-		var ws: Vector3 = sw[1] as Vector3
-		ArenaBuilder.static_box(root, wp, ws, m_dark)
-		ArenaBuilder.box(root, wp + Vector3(0.0, 1.58, 0.0), Vector3(ws.x + 0.25, 0.22, ws.z + 0.25), m_crimson)
+		ArenaBuilder.static_box(root, w[0] as Vector3, w[1] as Vector3, m_slate)
 
-	# 4 Corner Ninja Keep Watch Pillars + Crimson Lanterns.
-	for c: Vector2 in [Vector2(-23, -21), Vector2(23, -21), Vector2(-23, 21), Vector2(23, 21)]:
-		var pillar := ArenaBuilder.static_box(root, Vector3(c.x, 4.2, c.y), Vector3(2.1, 8.4, 2.1), m_dark)
-		ArenaBuilder.box(pillar, Vector3(0.0, 4.35, 0.0), Vector3(5.2, 0.55, 5.2), m_crimson)
-		ArenaBuilder.box(pillar, Vector3(0.0, 5.05, 0.0), Vector3(3.4, 0.48, 3.4), m_slate)
-		ArenaBuilder.sphere(root, Vector3(c.x * 0.88, 3.9, c.y * 0.88), 0.58, Vector3(0.85, 1.25, 0.85), m_glow)
+	# 6 Loot Chests (2 hot-drop inside Sanctum + 4 on Pagoda Rooftops).
+	for lp: Vector3 in [
+		Vector3(-10.0, 3.0, 4.0), Vector3(10.0, 3.0, 4.0),
+		Vector3(-44.0, 5.0, -42.0), Vector3(44.0, 5.0, -42.0),
+		Vector3(-44.0, 5.0, 42.0), Vector3(44.0, 5.0, 42.0),
+	]:
+		ArenaBuilder.spawn_loot_chest(root, lp, Color(1.0, 0.30, 0.28))
 
-	# Drifting shadow embers + subtle horizontal moonlight wind streaks.
-	ArenaBuilder.add_particles(root, Vector3(0.0, 2.8, 0.0), Vector3(24.0, 1.6, 24.0), Color(1.0, 0.30, 0.24), 26, Vector3(1.0, 0.3, 0.0), Vector3(0.0, 0.22, 0.0), 0.7, 1.6, 3.2, 0.19)
-	ArenaBuilder.add_particles(root, Vector3(-16.0, 4.5, 0.0), Vector3(6.0, 3.0, 22.0), Color(0.76, 0.86, 1.0), 14, Vector3(1.0, 0.0, 0.15), Vector3.ZERO, 6.5, 9.5, 2.6, 0.14)
+	# Falling sakura-like petals, black smoke wisps & floating red embers.
+	ArenaBuilder.add_particles(root, Vector3(0.0, 11.0, 0.0), Vector3(68.0, 4.0, 68.0), Color(1.0, 0.68, 0.78), 32, Vector3(0.7, -1.0, 0.3), Vector3(0.15, -0.35, 0.0), 1.0, 2.0, 5.0, 0.28)
+	ArenaBuilder.add_particles(root, Vector3(0.0, 3.2, 0.0), Vector3(68.0, 2.0, 68.0), Color(1.0, 0.26, 0.22), 28, Vector3.UP, Vector3(0.0, 0.5, 0.0), 0.7, 1.6, 3.8, 0.24)
+	ArenaBuilder.add_particles(root, Vector3(0.0, 2.0, 0.0), Vector3(58.0, 1.0, 58.0), Color(0.12, 0.12, 0.16), 16, Vector3.UP, Vector3(0.1, 0.4, 0.0), 0.5, 1.2, 3.6, 0.75)

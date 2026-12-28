@@ -2,13 +2,13 @@
 
 An anime-inspired 3D fantasy action RPG built with **Godot 4.8** and **GDScript**, targeting **Android** first.
 
-## Milestone 1 — Playable 3D Prototype
-- **3D Test Arena**: Circular fantasy sandstone courtyard with glowing cyan/gold rune rings, 8 crystal pillars, 3 stepped jump platforms, floating sky crystals, and cel-shaded lighting.
-- **Third-Person Character**: Stylized cel-shaded Summoner with procedural locomotion, scarf bob, jump squash/stretch, rune blade, and slash arc VFX.
-- **Smooth Camera Follow**: `SpringArm3D` third-person orbit camera with pitch clamping, collision avoidance, keyboard/mouse orbit, and simultaneous multi-touch right-side look.
-- **Movement & Combat**: Camera-relative walk/run, jump with coyote time & jump buffer, melee attack with active hitbox gating, single-hit deduplication, knockback, and hit-flash feedback.
-- **Health System & Enemy AI**: Reusable `HealthComponent` / `Hitbox` / `Hurtbox` architecture powering both the Player and the **Corrupted Sentinel** FSM enemy (`IDLE`, `CHASE`, `TELEGRAPH`, `ATTACK`, `RECOVER`, `STAGGER`, `DEAD`).
-- **Mobile-Friendly HUD**: Real HP bars, state labels, multi-touch virtual joystick, `RUN` toggle, `JUMP`, `ATK`, and `RESET` controls.
+## Current Release — Milestone 2: 3D World Exploration Upgrade (`v0.2.0`)
+Explore a seamless, stylized five-region fantasy island surrounded by animated ocean waves:
+- **Ancient Forest**: Spawn overlook, layered fantasy trees, glowing mushrooms, batched grass, Health Orb, and **Forest Grove Seal Chest (1/3)**.
+- **Abandoned Village**: Walk-in ruined cottages, stone well, **walkable wooden bridge** over a creek ravine, and hidden loot chest.
+- **Demon Territory**: Dark obsidian-crimson biome, twisted corrupted trees with ember buds, **Demon Shrine**, 3 balanced **Sentinel** spawns, and **Demon Shrine Seal (2/3)**.
+- **Mountain Region**: Climbable granite ridge, alpine conifers, summit vista crystal, and **Mountain Summit Seal Chest (3/3)**.
+- **Ancient Temple**: Monumental colonnade, **interactive locked Temple Gate** (unlocks with all 3 Ancient Seals), and inner **Boss Sanctum**.
 
 ## Controls
 
@@ -18,20 +18,23 @@ An anime-inspired 3D fantasy action RPG built with **Godot 4.8** and **GDScript*
 | Run | `RUN` toggle button | Hold `Shift` |
 | Jump | `JUMP` button | `Space` |
 | Melee Attack | `ATK` button | `Left Click` / `F` / `J` |
+| Interact | Contextual `INTERACT` button | `X` / `Enter` |
 | Camera Orbit | Drag right side of screen | Right-click drag / `Q` & `E` |
-| Reset Arena | `RESET` button | `R` |
+| Safe Respawn | `RESPAWN` button | Auto below `y = -4.5` |
+| Graphics Preset | `GFX: LOW / MED / HIGH` | Click button |
+| Reset World | `RESET` button | `R` |
 
 ## Documentation
-- [GDD.md](GDD.md) — Game design pillars, controls, Milestone 1 scope
-- [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md) — Scene tree, collision matrix, components, test strategy
-- [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) — 5-milestone roadmap
-- [PROGRESS_LOG.md](PROGRESS_LOG.md) — Session logs, test results, bug fixes
+- [GDD.md](GDD.md) — World design, controls, pillars, and scope
+- [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md) — Modules, physics layers, grounding, Android optimizations
+- [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) — Full 5-milestone roadmap
+- [PROGRESS_LOG.md](PROGRESS_LOG.md) — Session logs, test results, bug fixes, known limitations
 
 ## Running Automated Tests
 ```bash
 godot4 --headless --path . --import --quit
-godot4 --headless --path . -s res://tests/test_milestone1.gd
+godot4 --headless --path . -s res://tests/test_milestone2.gd
 ```
 
 ## Installing on Android
-Download the latest debug APK from the repository's **Releases** page (when published), allow *Install unknown apps* for your browser/file manager, and install `SUMMONER-milestone1-debug.apk`.
+Download `SUMMONER-milestone2-debug.apk` from the repository's **Releases** page (`v0.2.0-milestone2`), enable *Install unknown apps*, and install directly.

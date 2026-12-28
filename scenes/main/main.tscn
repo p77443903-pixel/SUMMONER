@@ -1,28 +1,35 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/main.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://scenes/arenas/test_arena.tscn" id="2_arena"]
+[ext_resource type="PackedScene" path="res://world/island_world.tscn" id="2_world"]
 [ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="3_player"]
 [ext_resource type="PackedScene" path="res://entities/enemies/sentinel/sentinel_enemy.tscn" id="4_enemy"]
 [ext_resource type="PackedScene" path="res://scenes/camera/third_person_camera.tscn" id="5_cam"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="6_hud"]
+[ext_resource type="Script" path="res://systems/enemy_spawner.gd" id="7_spawner"]
+[ext_resource type="Script" path="res://systems/exploration_tracker.gd" id="8_tracker"]
+[ext_resource type="Script" path="res://systems/graphics_settings.gd" id="9_gfx"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
-[node name="TestArena" parent="." instance=ExtResource("2_arena")]
-
-[node name="PlayerSpawn" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 6.5)
-
-[node name="EnemySpawn" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, -5.5)
+[node name="IslandWorld" parent="." instance=ExtResource("2_world")]
 
 [node name="Player" parent="." instance=ExtResource("3_player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 6.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 34)
 
 [node name="SentinelEnemy" parent="." instance=ExtResource("4_enemy")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, -5.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.5, 0.9, 11.5)
+
+[node name="EnemySpawner" type="Node3D" parent="."]
+script = ExtResource("7_spawner")
+enemy_scene = ExtResource("4_enemy")
+
+[node name="ExplorationTracker" type="Node" parent="."]
+script = ExtResource("8_tracker")
+
+[node name="GraphicsSettings" type="Node" parent="."]
+script = ExtResource("9_gfx")
 
 [node name="ThirdPersonCamera" parent="." instance=ExtResource("5_cam")]
 

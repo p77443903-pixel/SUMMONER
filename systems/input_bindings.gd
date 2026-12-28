@@ -19,6 +19,7 @@ func ensure_actions() -> void:
 	_add_key_action(&"camera_left", [KEY_Q])
 	_add_key_action(&"camera_right", [KEY_E])
 	_add_key_action(&"reset_arena", [KEY_R])
+	_add_key_action(&"interact", [KEY_X, KEY_ENTER])
 
 
 func _add_key_action(action_name: StringName, keycodes: Array[int]) -> void:

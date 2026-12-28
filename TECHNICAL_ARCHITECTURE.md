@@ -1,100 +1,72 @@
 # SUMMONER — Technical Architecture
 
 ## 1. Engine & Renderer Configuration
-- **Godot Version**: `4.8.stable.official`
-- **Language**: Typed GDScript (strict type annotations where practical).
-- **Renderer**: `gl_compatibility` (ensures reliable OpenGL ES 3.0 execution across wide Android hardware and software rendering verification in headless/Xvfb CI environments).
-- **Viewport**: `1280x720`, stretch mode `canvas_items`, aspect `expand`, handheld orientation `landscape`.
+- **Godot Version**: `4.8.stable.official` (GDScript, typed where practical).
+- **Renderer**: `gl_compatibility` (Android landscape `1280x720`, stretch `canvas_items`/`expand`, ETC2/ASTC textures).
+- **Physics Layers**:
+  - `1 (1)` World | `2 (2)` Player | `3 (4)` Enemy | `4 (8)` PlayerAttack | `5 (16)` EnemyAttack | `6 (32)` PlayerHurtbox | `7 (64)` EnemyHurtbox | `8 (128)` Interactable
 
-## 2. Directory Layout
+## 2. Project Organization
 ```text
 SUMMONER/
-├── GDD.md
-├── TECHNICAL_ARCHITECTURE.md
-├── DEVELOPMENT_ROADMAP.md
-├── PROGRESS_LOG.md
-├── project.godot
-├── icon.svg
-├── assets/
-│   └── shaders/
-│       └── toon_cel.gdshader          # Custom cel/toon spatial shader with rim light
+├── assets/shaders/
+│   ├── toon_cel.gdshader              # Shared object cel/toon shader (PI-normalized)
+│   ├── toon_vertex_color.gdshader     # Seamless biome vertex-color terrain shader
+│   └── stylized_water.gdshader        # Animated lightweight ocean shader
 ├── components/
-│   ├── health_component.gd            # Reusable HP, i-frames, damage/heal/death signals
-│   └── hitbox_hurtbox/
-│       ├── hitbox.gd                  # Reusable melee/projectile damage emitter (Area3D)
-│       └── hurtbox.gd                 # Reusable damage receiver bridged to HealthComponent
+│   ├── health_component.gd            # Reusable HP, i-frames, heal, reset, signals
+│   └── hitbox_hurtbox/                # Signal-safe Hitbox / Hurtbox Area3D pair
 ├── entities/
-│   ├── player/
-│   │   ├── player.gd                  # Third-person controller, jump buffer, melee attack
-│   │   └── player.tscn                # Stylized anime summoner + visual rig + combat areas
-│   └── enemies/
-│       └── sentinel/
-│           ├── sentinel_enemy.gd      # FSM AI (IDLE/CHASE/TELEGRAPH/ATTACK/RECOVER/STAGGER/DEAD)
-│           └── sentinel_enemy.tscn    # Stylized corrupted construct + visuals + combat areas
+│   ├── player/                        # PlayerController + stylized cel-shaded Summoner
+│   └── enemies/sentinel/              # SentinelEnemy FSM AI + Corrupted Sentinel scene
+├── environment/props/
+│   ├── prop_materials.gd              # Cached shared ShaderMaterials (minimal state changes)
+│   ├── fantasy_tree.gd                # Forest & Alpine multi-tier tree variants + LOD cull
+│   ├── corrupted_tree.gd              # Twisted obsidian demon trees + ember crystals
+│   ├── stylized_rock.gd               # Moss / Granite / Obsidian rock clusters
+│   ├── bush_cluster.gd                # Shrubs + glowing spirit mushrooms
+│   ├── ruined_house.gd                # Walk-in ruined village cottages
+│   ├── wooden_bridge.gd               # Walkable plank bridge + side rails + pilings
+│   ├── demon_shrine.gd                # Obsidian horned archway + crimson brazier
+│   └── ancient_temple.gd              # Monumental colonnade, pediment & Boss Sanctum
+├── interactions/
+│   ├── interactable.gd                # Base Area3D on Layer 8
+│   ├── collectible_item.gd            # Ancient Seals & Spirit Shards
+│   ├── health_pickup.gd               # Emerald Life Orbs (+HP via HealthComponent.heal)
+│   ├── treasure_chest.gd              # Animated hinged chests (seals/shards/healing)
+│   └── temple_gate.gd                 # Locked gate requiring 3 Ancient Seals
+├── world/
+│   ├── island_terrain.gd              # Continuous procedural heightfield + trimesh collider
+│   ├── island_world.gd                # Five-region world assembler + boundary + MultiMesh grass
+│   └── island_world.tscn              # World lighting, sky, fog, and terrain node
+├── systems/
+│   ├── input_bindings.gd              # Autoload desktop test actions (incl. interact X/Enter)
+│   ├── enemy_spawner.gd               # Demon Territory spawn points + nearest target lookup
+│   ├── exploration_tracker.gd         # Region discovery, seals, shards, chests, checkpoints
+│   └── graphics_settings.gd           # Real LOW / MED / HIGH Android scalability preset manager
 ├── scenes/
-│   ├── arenas/
-│   │   └── test_arena.tscn            # Fantasy rune courtyard with jump platforms & pillars
-│   ├── camera/
-│   │   ├── third_person_camera.gd     # Smooth follow, SpringArm3D orbit, touch/mouse drag
-│   │   └── third_person_camera.tscn
-│   └── main/
-│       ├── main.gd                    # Wiring arena, player, enemy, camera, HUD & arena reset
-│       └── main.tscn                  # Project entry point
+│   ├── camera/                        # Smooth SpringArm3D orbit + multi-touch look
+│   ├── arenas/                        # Preserved Milestone 1 test_arena.tscn + floating_crystal.gd
+│   └── main/                          # Entry scene integrating IslandWorld, Player, Spawner, HUD
 ├── ui/
-│   ├── hud.gd                         # Real HP bars, enemy HP bar, functional touch buttons
-│   ├── hud.tscn                       # Mobile-friendly anchor-based UI
-│   └── virtual_joystick.gd            # Multi-touch + mouse-testable virtual thumbstick
+│   ├── virtual_joystick.gd            # Multi-touch TouchJoystick
+│   ├── minimap.gd                     # Lightweight _draw() circular compass/minimap
+│   ├── hud.gd / hud.tscn              # Responsive mobile HUD, toast, contextual INTERACT button
 └── tests/
-    └── test_milestone1.gd             # Automated headless verification suite (SceneTree script)
+    ├── test_milestone1.gd             # Milestone 1 combat suite (preserved)
+    └── test_milestone2.gd             # Full 5-region exploration, interaction & regression suite
 ```
 
-## 3. Physics Collision Layer Matrix
-Strict separation prevents accidental friendly fire or self-hits:
+## 3. Single Source of Truth Grounding
+`IslandTerrain.get_height_at(x, z)` defines both the rendered `ArrayMesh` (with matching `create_trimesh_shape()` collision) and the exact vertical placement of every tree, rock, ruined house, chest, pickup, shrine, enemy spawn, and player spawn.
 
-| Bit | Value | Name | Collides With / Monitors |
-| --- | ---: | --- | --- |
-| 1 | `1` | `World` | Environment static bodies (floor, platforms, pillars) |
-| 2 | `2` | `Player` | Body masks `World (1) | Enemy (4)` |
-| 3 | `4` | `Enemy` | Body masks `World (1) | Player (2)` |
-| 4 | `8` | `PlayerAttack` | Hitbox masks `EnemyHurtbox (64)` |
-| 5 | `16` | `EnemyAttack` | Hitbox masks `PlayerHurtbox (32)` |
-| 6 | `32` | `PlayerHurtbox` | Hurtbox masks `EnemyAttack (16)` |
-| 7 | `64` | `EnemyHurtbox` | Hurtbox masks `PlayerAttack (8)` |
-
-## 4. Reusable Component Contracts
-
-### `HealthComponent` (`Node`)
-- Exports: `max_health: float`, `invulnerability_duration: float`
-- Properties: `current_health: float`, `is_dead: bool`, `is_invulnerable: bool`
-- Methods: `take_damage(amount: float, source_position: Vector3 = Vector3.ZERO) -> bool`, `heal(amount: float) -> void`, `reset_health() -> void`
-- Signals: `health_changed(current: float, maximum: float)`, `damaged(amount: float, source_position: Vector3)`, `died()`
-
-### `Hitbox` (`Area3D`) & `Hurtbox` (`Area3D`)
-- `Hitbox` carries `damage`, `knockback_force`, `active`, and per-swing deduplication (`_hit_hurtboxes`) so a single melee swing hits each target **at most once**.
-- Calling `set_active(true)` clears the hit cache and enables `monitoring`.
-- `Hurtbox` forwards incoming hits to its wired `HealthComponent` and emits `hit_received(damage, knockback_vector, source_position)` so entities react with knockback, stagger, and hit-flash without tight coupling.
-
-## 5. Third-Person Controller & Camera Architecture
-- **Input Decoupling**: `Player` accepts both engine input actions (`move_*`, `jump`, `run`, `attack`) AND explicit mobile HUD state (`set_virtual_move()`, `set_run_toggled()`, `trigger_jump()`, `trigger_attack()`). Both paths flow through identical physics logic.
-- **Camera-Relative Movement**: Movement direction is projected onto the XZ plane using the camera pivot's `yaw` basis.
-- **Game Feel**: Coyote time (`0.12s`), jump buffer (`0.12s`), smooth acceleration/deceleration, attack cooldown with active hitbox window (`0.08s`–`0.24s`), procedural weapon swing + slash arc mesh.
-- **Camera**: `ThirdPersonCamera` follows player target position using exponential smoothing, orbits via `yaw`/`pitch` clamped between `-55°` and `+20°`, prevents clipping via `SpringArm3D`, and tracks a dedicated touch finger index so left-thumb joystick and right-thumb camera look operate simultaneously on Android.
-
-## 6. Enemy AI State Machine (`SentinelEnemy`)
-States: `IDLE` → `CHASE` → `TELEGRAPH` → `ATTACK` → `RECOVER` → (`CHASE` / `IDLE`).
-Interrupt states: `STAGGER` (triggered on hit, brief pause + knockback + flash), `DEAD` (disables collision/hurtbox/hitbox and fades core emission).
-- `TELEGRAPH`: Visual glow intensifies to bright warning crimson/white before the swing so mobile players can dodge or jump away.
-- All ranges, speeds, cooldowns, and damage values are `@export` properties for easy balancing.
-
-## 7. Automated Verification Strategy
-Because this environment runs Linux without a physical Android device attached, verification combines:
-1. **Godot Headless Import & Parse Validation**: `godot4 --headless --path SUMMONER --import --quit`
-2. **Automated Mechanics Test Suite**: `godot4 --headless --path SUMMONER -s res://tests/test_milestone1.gd` driving real physics ticks to assert:
-   - Scene instantiation and node wiring
-   - Walking vs running velocity and displacement
-   - Jumping vertical impulse and landing recovery
-   - Melee attack activation, hitbox hit detection, single-hit-per-swing deduplication, enemy damage, knockback, and stagger
-   - Enemy AI transitions (`IDLE` → `CHASE` → `TELEGRAPH` → `ATTACK`) and player HP reduction
-   - Invulnerability frames preventing spam damage
-   - Death states and clean arena reset restoring HP/positions/AI state
-3. **Visual Render Check (Xvfb + OpenGL software driver)**: Captures real rendered frames of the 3D scene if supported by Mesa in this VM.
+## 4. Android Optimization Decisions
+- **Zero SubViewport Minimap**: `ExplorationMinimap` renders directly via 2D `_draw()` primitives.
+- **Shared Material Cache**: `PropMaterials` reuses `ShaderMaterial` instances across dozens of trees/rocks/buildings.
+- **MultiMesh Foliage**: `ForestGrassMultiMesh` batches 180 stylized grass tufts in a single draw call with `visibility_range_end = 52m`.
+- **Distance Culling**: Props use `visibility_range_end` (`70m–110m`).
+- **Scalable Graphics Presets** (`GraphicsSettings`):
+  - `LOW`: Shadows off, fog off, `far = 120m`, `scaling_3d_scale = 0.72`
+  - `MED` (default): Shadows on (`58m`), fog on, `far = 180m`, `scaling_3d_scale = 0.88`
+  - `HIGH`: Shadows on (`85m`), fog on, `far = 260m`, `scaling_3d_scale = 1.0`
+- **World Safety**: 24-segment circular `StaticBody3D` boundary ring at `r = 51m` + automatic fall respawn when `player.y < -4.5m`.

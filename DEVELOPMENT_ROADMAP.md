@@ -1,42 +1,29 @@
 # SUMMONER — Development Roadmap
 
-## Milestone 1 — Playable 3D Prototype Core (Current)
-- [x] Environment inspection & Godot 4 installation verification
-- [x] Core project documentation (`GDD.md`, `TECHNICAL_ARCHITECTURE.md`, `DEVELOPMENT_ROADMAP.md`, `PROGRESS_LOG.md`)
-- [x] Modular Godot 4 project structure & custom cel/toon shader
-- [x] 3D fantasy rune courtyard test arena
-- [x] Third-person anime-inspired summoner character & smooth follow camera
-- [x] Walk, run, jump (coyote time + jump buffer)
-- [x] Basic melee attack with active hitbox window, arc VFX & knockback
-- [x] Reusable `HealthComponent`, `Hitbox`, and `Hurtbox` components
-- [x] Basic enemy (`SentinelEnemy`) with FSM AI and attack telegraph
-- [x] Mobile-friendly HUD (virtual joystick, Run/Jump/Attack/Reset, real HP bars)
-- [x] Automated headless verification suite covering Milestone 1 mechanics
+## Milestone 1 — Playable 3D Prototype Core (Completed)
+- [x] Godot 4.8 project structure, cel/toon shader, third-person character, camera, walk/run/jump, melee combat, `HealthComponent`, `SentinelEnemy` AI, mobile HUD, 34/34 headless tests, Android debug APK (`v0.1.0-milestone1`).
 
-## Milestone 2 — Asset Pipeline & Anime Visual Upgrade
-- [ ] Install/configure Blender 4.x asset pipeline (`bpy` headless generator scripts or desktop Blender MCP)
-- [ ] Replace primitive character & Sentinel meshes with rigged `.glb` anime-styled models
-- [ ] Add skeletal animation trees (`AnimationTree`: Idle, Walk, Run, Jump, Fall, Slash Combo, Hit, Death)
-- [ ] Add particle VFX (rune slash ribbons, hit sparks, dust puffs, arena floating embers)
-- [ ] Add audio foundation (SFX bus, weapon whoosh, hit impact, footsteps, ambient wind)
+## Milestone 2 — 3D World Exploration Upgrade (Completed)
+- [x] Continuous procedural fantasy island terrain (`IslandTerrain`) with vertex-colored biome blending & trimesh collision
+- [x] Five connected regions: **Ancient Forest**, **Abandoned Village**, **Demon Territory**, **Mountain Region**, **Ancient Temple**
+- [x] Reusable environment prop library (forest/alpine/corrupted trees, rock styles, bushes, walk-in ruined houses, wooden bridge, Demon Shrine, Ancient Temple)
+- [x] Interaction system (`Interactable` base, `CollectibleItem`, `HealthPickup`, `TreasureChest`, locked `TempleGate` requiring 3 Ancient Seals)
+- [x] Exploration system (region discovery toasts, `AREAS X/5 | SEALS X/3 | SHARDS X`, coordinates, lightweight `_draw()` minimap, world boundary, fall/stuck respawn)
+- [x] Relocated primary `SentinelEnemy` into Demon Territory + 2 balanced additional spawns (`EnemySpawner` + dynamic nearest-enemy HP bar)
+- [x] Android optimization (shared `PropMaterials`, `MultiMeshInstance3D` grass, `visibility_range_end` culling, real `GFX: LOW/MED/HIGH` scalability toggle)
+- [x] Automated Milestone 2 verification suite (`36/36 passed`) & 5-region OpenGL visual inspection
 
-## Milestone 3 — Combat Depth & Dodge/Combo System
-- [ ] 3-hit melee combo chain with input buffering
-- [ ] Dodge roll / dash with stamina/cooldown & i-frames
-- [ ] Target lock-on toggle for mobile camera ergonomics
-- [ ] Damage numbers floating world-space UI
-- [ ] Multiple enemy archetypes (melee + ranged caster)
+## Milestone 3 — Asset Pipeline & Anime Character Upgrade
+- [ ] Install/configure Blender 4.0.2 headless `bpy` pipeline for rigged anime Summoner, Sentinel, and prop `.glb` models
+- [ ] Add `AnimationTree` skeletal locomotion & attack animations
+- [ ] Add combat/exploration VFX (slash ribbons, hit sparks, embers, discovery chime aura) and audio SFX/ambience
 
-## Milestone 4 — The Summoning System (Core Fantasy)
-- [ ] Mana / spirit energy resource system
-- [ ] Reusable `SummonBase` architecture & ally AI controller
-- [ ] First playable Spirit Summon (companion melee/elemental attacks)
-- [ ] Summon command wheel / mobile quick-slots
-- [ ] Synergy skills between Summoner and active Spirit
+## Milestone 4 — Combat Depth & Core Summoning System
+- [ ] 3-hit melee combo chain, dodge roll with i-frames, target lock-on toggle, floating damage numbers
+- [ ] Spirit energy / mana resource & reusable `SummonBase` companion AI
+- [ ] First playable Spirit Summon & mobile quick-command wheel
 
-## Milestone 5 — Progression, Boss & Android Release Build
-- [ ] Multi-room sanctuary level progression & arena waves
-- [ ] First boss encounter with multi-phase telegraphs
-- [ ] Save/load system (`ConfigFile` / JSON)
-- [ ] Performance profiling & draw-call optimization on target Android devices
-- [ ] Godot Android export templates installation & APK/AAB signing pipeline
+## Milestone 5 — Boss Encounter, Save System & Release
+- [ ] Multi-phase Boss encounter inside the unsealed Ancient Temple **Boss Sanctum**
+- [ ] Persistent save/load (`ConfigFile` / JSON) for exploration, seals, chests, and graphics settings
+- [ ] Hardware profiling on target Android devices & signed Play Store AAB release pipeline

@@ -1,0 +1,55 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://world/island_world.gd" id="1_world"]
+[ext_resource type="Script" path="res://world/island_terrain.gd" id="2_terrain"]
+[ext_resource type="Shader" path="res://assets/shaders/toon_vertex_color.gdshader" id="3_vshader"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_island"]
+sky_top_color = Color(0.16, 0.44, 0.86, 1)
+sky_horizon_color = Color(0.76, 0.88, 1, 1)
+ground_bottom_color = Color(0.28, 0.56, 0.78, 1)
+ground_horizon_color = Color(0.82, 0.90, 1, 1)
+sun_angle_max = 26.0
+sun_curve = 0.08
+
+[sub_resource type="Sky" id="Sky_island"]
+sky_material = SubResource("SkyMat_island")
+
+[sub_resource type="Environment" id="Env_island"]
+background_mode = 2
+sky = SubResource("Sky_island")
+ambient_light_source = 2
+ambient_light_color = Color(0.58, 0.68, 0.90, 1)
+ambient_light_energy = 0.30
+tonemap_mode = 2
+tonemap_exposure = 0.94
+fog_enabled = true
+fog_light_color = Color(0.70, 0.83, 0.98, 1)
+fog_density = 0.0052
+fog_sky_affect = 0.16
+
+[sub_resource type="ShaderMaterial" id="Mat_terrain"]
+shader = ExtResource("3_vshader")
+shader_parameter/shadow_tint = Color(0.42, 0.46, 0.66, 1)
+shader_parameter/shade_threshold = 0.08
+shader_parameter/shade_softness = 0.06
+
+[node name="IslandWorld" type="Node3D" node_paths=PackedStringArray("terrain", "world_environment", "sun_light")]
+script = ExtResource("1_world")
+terrain = NodePath("IslandTerrain")
+world_environment = NodePath("WorldEnvironment")
+sun_light = NodePath("SunLight")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_island")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.82, -0.34, 0.46, 0.0, 0.80, 0.60, -0.57, -0.49, 0.66, 26, 38, 28)
+light_color = Color(1, 0.95, 0.85, 1)
+light_energy = 0.95
+shadow_enabled = true
+directional_shadow_max_distance = 58.0
+
+[node name="IslandTerrain" type="Node3D" parent="."]
+script = ExtResource("2_terrain")
+terrain_material = SubResource("Mat_terrain")

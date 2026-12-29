@@ -87,6 +87,34 @@ func get_arena_geometry() -> Node3D:
 	return _arena_geometry
 
 
+## Passive sparring constructs (Gold Arena has no enemy roster until PASS 4). Kept apart from
+## active_mobs so they never count towards victory.
+var training_targets: Array[SentinelEnemy] = []
+
+
+func spawn_training_targets(target: Node3D, positions: Array[Vector3]) -> void:
+	_clear_training_targets()
+	if mob_scene == null:
+		return
+	for pos: Vector3 in positions:
+		var mob := mob_scene.instantiate() as SentinelEnemy
+		_mobs_root.add_child(mob)
+		mob.move_speed = 0.0
+		mob.aggro_range = 0.0
+		mob.hearing_range = 0.0
+		mob.mob_display_name = "TRAINING CONSTRUCT"
+		mob.set_target(target)
+		mob.reset_enemy(pos)
+		training_targets.append(mob)
+
+
+func _clear_training_targets() -> void:
+	for m: SentinelEnemy in training_targets:
+		if is_instance_valid(m):
+			m.queue_free()
+	training_targets.clear()
+
+
 func set_mobs_frozen(frozen: bool) -> void:
 	## Phase 1 Summoning Ritual: pause realm mob AI (SentinelEnemy._physics_process) for the
 	## cinematic's duration so nothing can ambush the Champion mid-materialization.
@@ -299,6 +327,7 @@ func _apply_atmosphere(d: Dictionary) -> void:
 
 
 func _clear_mobs() -> void:
+	_clear_training_targets()
 	for m: SentinelEnemy in active_mobs:
 		if is_instance_valid(m):
 			m.queue_free()

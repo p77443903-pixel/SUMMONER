@@ -211,6 +211,7 @@ func enter_arena(champion_id: String, arena_id: String, play_intro: bool = false
 	if camera_rig != null:
 		camera_rig.target = fighter
 		camera_rig.reset_camera()
+		_face_camera_to_spawn()
 	_apply_current_gfx()
 
 	lobby.hide_lobby()
@@ -281,6 +282,7 @@ func reset_match() -> void:
 	_start_playzone_if_enabled()
 	if camera_rig != null:
 		camera_rig.reset_camera()
+		_face_camera_to_spawn()
 	hud.reset_controls()
 	if inventory != null:
 		hud.update_inventory_hud(inventory.get_summary())
@@ -332,6 +334,12 @@ func _arena_spawn_yaw() -> float:
 	if arena_manager == null:
 		return PI
 	return float(arena_manager.current_arena_data.get("spawn_yaw", PI))
+
+
+func _face_camera_to_spawn() -> void:
+	## Puts the camera behind the Champion (no change for legacy arenas, whose yaw is PI).
+	camera_rig.yaw = wrapf(_arena_spawn_yaw() - PI, -PI, PI)
+	camera_rig.snap_to_target()
 
 
 func _start_playzone_if_enabled() -> void:
@@ -736,9 +744,10 @@ func _on_covenant_quick_share(kind: String) -> void:
 ## MODULE 01 PASS 2: Covenant squad and GOD weapon HUD for the GOD Champion only.
 func _start_god_module() -> void:
 	covenant.stop()
+	_spawn_gold_training()
 	_tag_hostiles()
 	if fighter.kit == null:
-		hud.update_covenant_squad(1, 4, ["YOU", "—", "—", "—"])
+		hud.update_covenant_squad(4, 4, ["CAPTAIN", "ALLY II", "ALLY III", "ALLY IV"]) # Pass 1 placeholder rail
 		return
 	hud.set_weapon_mode(false, fighter.kit.ammo, false)
 	if not fighter.kit.weapon_mode_changed.is_connected(_on_god_weapon_changed):
@@ -747,11 +756,29 @@ func _start_god_module() -> void:
 	if current_arena_id in GodBalance.COVENANT_ARENAS:
 		covenant.start(fighter)
 	else:
-		hud.update_covenant_squad(1, 4, ["CAPTAIN", "—", "—", "—"])
+		hud.update_covenant_squad(4, 4, ["CAPTAIN", "ALLY II", "ALLY III", "ALLY IV"]) # Pass 1 placeholder rail
+
+
+func _spawn_gold_training() -> void:
+	if not GoldArenaConfig.is_gold_arena(current_arena_id):
+		return
+	var base: Vector3 = arena_manager.get_player_spawn()
+	var forward := Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, _arena_spawn_yaw())
+	var side := forward.rotated(Vector3.UP, PI * 0.5)
+	var spots: Array[Vector3] = []
+	for offset: float in [-3.5, 0.0, 3.5]:
+		spots.append(base + forward * (9.0 + absf(offset) * 0.3) + side * offset)
+	arena_manager.spawn_training_targets(fighter, spots)
+	for mob: SentinelEnemy in arena_manager.training_targets:
+		mob.damaged_at.connect(
+			func(pos: Vector3, dmg: float) -> void:
+				if vfx != null:
+					vfx.spawn_damage_number(pos, dmg, false)
+		)
 
 
 func _tag_hostiles() -> void:
-	for mob: SentinelEnemy in arena_manager.active_mobs:
+	for mob: SentinelEnemy in arena_manager.active_mobs + arena_manager.training_targets:
 		if is_instance_valid(mob):
 			mob.add_to_group("god_hostile")
 			if not mob.defeated.is_connected(covenant.on_kill):

@@ -11,7 +11,8 @@ signal message(text: String, color: Color)
 const ALLY_SCENE: PackedScene = preload("res://modules/god/covenant_ally.tscn")
 const GOLD := Color(1.0, 0.80, 0.30)
 const SAPPHIRE := Color(0.36, 0.70, 1.0)
-const SLOTS: Array[Vector3] = [Vector3(-2.4, 0.0, 1.6), Vector3(2.4, 0.0, 1.6), Vector3(0.0, 0.0, 3.0)]
+# Captain-local slots (+Z = the way the Captain spawns facing): flanking, so none blocks the camera.
+const SLOTS: Array[Vector3] = [Vector3(-3.0, 0.0, 1.0), Vector3(3.0, 0.0, 1.0), Vector3(-4.6, 0.0, 3.2)]
 
 var captain: Fighter
 var allies: Array[CovenantAlly] = []
@@ -42,9 +43,10 @@ func start(new_captain: Fighter) -> void:
 		var ally := ALLY_SCENE.instantiate() as CovenantAlly
 		add_child(ally)
 		ally.captain = captain
-		ally.slot_offset = SLOTS[i]
+		var yaw: float = captain.visual_root.rotation.y if captain.visual_root != null else 0.0
+		ally.slot_offset = SLOTS[i].rotated(Vector3.UP, yaw)
 		ally.configure_champion(GodBalance.ALLY_CHAMPIONS[i], GodBalance.ALLY_DAMAGE_MULT)
-		ally.reset_fighter(captain.global_position + SLOTS[i])
+		ally.reset_fighter(captain.global_position + ally.slot_offset)
 		ally.tag.text = "AI ALLY  •  %s" % (ally.champion_data["name"] as String).to_upper()
 		allies.append(ally)
 		_tethers.append(_make_tether())

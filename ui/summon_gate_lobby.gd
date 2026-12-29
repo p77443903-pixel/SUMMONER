@@ -48,7 +48,7 @@ func select_champion(champ_id: String) -> void:
 
 
 func select_arena(arena_id: String) -> void:
-	if not ArenaRegistry.ARENAS.has(arena_id):
+	if not ArenaRegistry.ARENAS.has(arena_id) and not GoldArenaConfig.is_gold_arena(arena_id):
 		return
 	selected_arena_id = arena_id
 	_refresh_selection_ui()
@@ -167,8 +167,9 @@ func _build_ui() -> void:
 	arena_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	main_vbox.add_child(arena_row)
 
-	for aid: String in ArenaRegistry.get_all_ids():
-		var ad: Dictionary = ArenaRegistry.get_arena(aid)
+	# Module 01 Gold Arena lives in its own config, outside the five-arena registry.
+	for aid: String in ArenaRegistry.get_all_ids() + [GoldArenaConfig.ARENA_ID]:
+		var ad: Dictionary = GoldArenaConfig.get_arena_data() if GoldArenaConfig.is_gold_arena(aid) else ArenaRegistry.get_arena(aid)
 		var btn := _create_card_button(
 			"%s\nNative:\n%s" % [
 				(ad["name"] as String).to_upper(),

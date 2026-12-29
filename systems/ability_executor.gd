@@ -192,7 +192,7 @@ func _living_mobs() -> Array[SentinelEnemy]:
 	var out: Array[SentinelEnemy] = []
 	if arena_manager == null:
 		return out
-	for m: SentinelEnemy in arena_manager.active_mobs:
+	for m: SentinelEnemy in arena_manager.active_mobs + arena_manager.training_targets:
 		if is_instance_valid(m) and m.current_state != SentinelEnemy.AIState.DEAD:
 			out.append(m)
 	return out

@@ -178,3 +178,10 @@
 - **`scenes/main/main.gd`**: optional per-arena `spawn_yaw` + `playzone_enabled` (legacy defaults `PI` / `true`), so Gold Arena spawns facing east and runs without the shrinking Playzone; legacy arena behaviour unchanged.
 - **Verification**: new `tests/test_module01_step0.gd` → **139/139 PASSED**; full local suite 26 + 47 + 63 + 20 + 21 + 25 + 93 + 139 = **434/434 PASSED**. CI workflow file not updated for the new test (PAT lacks `workflow` scope).
 - **Next**: PASS 2 (GOD character model/rig/weapons/animations, modular combat controllers, Divine Covenant mechanics + HUD/radial-wheel wiring) after user confirmation.
+
+## Session — MODULE 01 PASS 2: GOD Character + Divine Covenant (`2026-12-29`)
+- `modules/god/`: procedural GOD rig (**prototype, not final art**), pose-clip animator, dual-mode kit (sword chain, air attack, dual sapphire pistols with reload, guard/parry), Divine Covenant with 3 **local AI** allies (HP/XP share, supplies, pulse, shield, tethers). All numbers in `god_balance.gd` are TBD.
+- GOD kit applies to Aurelius only; the Covenant and 3 passive training constructs (placeholder for PASS 4 enemies) run in Gold Arena only. Gold Arena added to the lobby.
+- Model replacement: `res://entities/god/god_character.tscn` or `res://assets/models/god.glb`.
+- Not done: real multiplayer, final model/animation assets, temple sequence, arena and enemies (PASS 3/4). Phone performance not measured. The Module 01 PPTX was not available.
+- Tests: `test_module01_pass2.gd` 32/32.

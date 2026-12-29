@@ -1,7 +1,7 @@
 class_name GodVisualBuilder
 extends RefCounted
 ## Procedural PROTOTYPE rig for the GOD Champion (not a final art asset).
-## Asset replacement point: drop a rigged model at MODEL_PATH and it is shown instead of the
+## Asset replacement point: drop a rigged model at the GodCharacterConfig hook or at MODEL_PATH and it is shown instead of the
 ## procedural meshes, while the joint nodes and weapon sockets keep working.
 
 const MODEL_PATH: String = "res://assets/models/god.glb"
@@ -162,10 +162,10 @@ static func build(parent: Node3D, champ: Dictionary) -> Dictionary:
 	sheath.add_child(stowed)
 	rig["stowed_sword"] = stowed
 
-	if ResourceLoader.exists(MODEL_PATH):
+	if ResourceLoader.exists(_model_path()):
 		for mesh: Node in body.find_children("*", "MeshInstance3D", true, false):
 			(mesh as MeshInstance3D).visible = false
-		var scene := load(MODEL_PATH) as PackedScene
+		var scene := load(_model_path()) as PackedScene
 		body.add_child(scene.instantiate())
 	return rig
 
@@ -343,3 +343,8 @@ static func _ring(parent: Node3D, pos: Vector3, r: float, tube: float, mat: Mate
 	m.rings = 20
 	m.ring_segments = 6
 	return _mesh(parent, m, pos, mat, rot)
+
+
+static func _model_path() -> String:
+	var hook: String = GodCharacterConfig.RIG_SPEC["gltf_replacement_hook"] as String
+	return hook if ResourceLoader.exists(hook) else MODEL_PATH

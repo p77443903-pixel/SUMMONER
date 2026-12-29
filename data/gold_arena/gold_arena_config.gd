@@ -469,6 +469,7 @@ static func get_arena_data() -> Dictionary:
 		"fog_color": atm["fog_color"],
 		"fog_density": atm["fog_density"],
 		"glow_intensity": atm["glow_intensity"],
+		"exposure": 0.45, # White temple stone washes out at the default exposure.
 		"sun_energy": atm["sun_energy"],
 		"sun_rot_x": atm["sun_rot_x"],
 		"sun_rot_y": atm["sun_rot_y"],

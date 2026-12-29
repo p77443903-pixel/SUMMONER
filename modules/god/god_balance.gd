@@ -2,7 +2,7 @@ class_name GodBalance
 extends RefCounted
 ## Every Module 01 GOD number lives here. ALL VALUES ARE TBD: placeholders for playtesting.
 
-const COVENANT_ARENAS: Array[String] = ["heaven_kingdom"] # TBD
+const COVENANT_ARENAS: Array[String] = ["gold_arena"] # TBD
 
 # Sword chain: slash, backslash, thrust, sweeping finisher.  TBD
 const SWORD_STEPS: Array[Dictionary] = [

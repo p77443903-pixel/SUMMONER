@@ -98,6 +98,8 @@ var _prev_vy: float = 0.0
 var _rig: Dictionary = {}
 var _toon_materials: Array[ShaderMaterial] = []
 var _slash_mat: StandardMaterial3D
+var _trail_mat: ShaderMaterial = null # Crescent trail (Aurelius & Vesper).
+var _lean_yaw: float = 0.0
 var _contact_shadow: MeshInstance3D = null
 
 # Ranged projectile collision overrides (PlayerAttack layer/mask by default; AI rivals retune).
@@ -194,6 +196,17 @@ func configure_champion(champ_id: String, damage_mult: float = 1.0) -> void:
 			tm.rings = 18
 			tm.ring_segments = 6
 			slash_arc.mesh = tm
+		_trail_mat = null
+		slash_arc.material_override = _slash_mat
+		slash_arc.position = Vector3(0.0, 1.08, 0.65)
+		slash_arc.rotation = Vector3.ZERO
+		if champ_id in ["aurelius", "vesper"]:
+			var scythe: bool = champ_id == "vesper"
+			# Vesper: longer, thinner sickle. Aurelius: broad greatsword cleave.
+			slash_arc.mesh = CombatFX.crescent_mesh(3.6 if scythe else 3.0, 1.05 if scythe else 1.45, 4.0 if scythe else 3.2)
+			_trail_mat = CombatFX.shader_material("res://assets/shaders/slash_trail.gdshader", {"trail_color": _slash_color if scythe else Color(1.0, 0.52, 0.04)})
+			slash_arc.material_override = _trail_mat
+			slash_arc.position = Vector3(0.0, 1.05, 0.15)
 
 	if visual_root != null:
 		var holder := visual_root.get_node_or_null("ChampionModel") as Node3D
@@ -477,11 +490,12 @@ func _update_attack_state(delta: float) -> void:
 		return
 
 	_attack_timer += delta
+	_update_trail()
 	if _attack_type != "ranged_rifle":
 		var in_active: bool = _attack_timer >= _attack_active_start and _attack_timer <= _attack_active_end
 		if attack_hitbox != null:
 			attack_hitbox.set_active(in_active)
-		if slash_arc != null and float(champion_data.get("slash_radius", 0.0)) > 0.0:
+		if _trail_mat == null and slash_arc != null and float(champion_data.get("slash_radius", 0.0)) > 0.0:
 			slash_arc.visible = in_active
 			var t: float = clampf((_attack_timer - _attack_active_start) / maxf(0.01, _attack_active_end - _attack_active_start), 0.0, 1.0)
 			var dir_mult: float = -1.0 if _combo_toggle else 1.0
@@ -494,6 +508,37 @@ func _update_attack_state(delta: float) -> void:
 			attack_hitbox.set_active(false)
 		if slash_arc != null:
 			slash_arc.visible = false
+
+
+## Sweeps the crescent through the strike and lets it linger briefly as it fades.
+func _update_trail() -> void:
+	if _trail_mat == null or slash_arc == null:
+		return
+	var start: float = _attack_active_start * 0.6
+	var span: float = _attack_active_end - start
+	var end: float = _attack_active_end + 0.10
+	slash_arc.visible = _attack_timer >= start and _attack_timer < end
+	var t: float = clampf((_attack_timer - start) / maxf(0.01, span), 0.0, 1.0)
+	var side: float = -1.0 if _combo_toggle else 1.0
+	_trail_mat.set_shader_parameter("progress", t)
+	_trail_mat.set_shader_parameter("fade", clampf((end - _attack_timer) / 0.10, 0.0, 1.0))
+	slash_arc.scale = Vector3(side, 1.0, 1.0) # Mirrors the sweep on alternate swings.
+	slash_arc.rotation = Vector3(0.0, lerpf(-0.45, 0.45, t) * side, 0.22 * side)
+
+
+## Body lean into acceleration, turns and dashes. Applied to the model only, never the hitbox.
+func _update_lean(delta: float) -> void:
+	var model := visual_root.get_node_or_null("ChampionModel") as Node3D
+	if model == null:
+		return
+	var yaw: float = visual_root.rotation.y
+	var turn: float = wrapf(yaw - _lean_yaw, -PI, PI) / maxf(delta, 0.001)
+	_lean_yaw = yaw
+	var speed: float = clampf(Vector2(velocity.x, velocity.z).length() / maxf(1.0, _walk_speed), 0.0, 1.0)
+	var pitch_to: float = 0.34 if is_dashing else 0.12 * speed
+	var roll_to: float = clampf(-turn * 0.035, -0.22, 0.22) * speed
+	model.rotation.x = lerpf(model.rotation.x, pitch_to, minf(1.0, delta * 14.0))
+	model.rotation.z = lerpf(model.rotation.z, roll_to, minf(1.0, delta * 10.0))
 
 
 func _update_movement(delta: float) -> void:
@@ -572,6 +617,8 @@ func _update_procedural_animation(delta: float) -> void:
 	var r_leg: Node3D = _rig["right_leg"] as Node3D
 	var scarf: Node3D = _rig["scarf"] as Node3D
 
+	_update_lean(delta)
+
 	var horiz: float = Vector2(velocity.x, velocity.z).length()
 	var moving: bool = horiz > 0.35
 	_anim_time += delta * (13.0 if is_dashing else (10.5 if moving else 2.6))
@@ -637,7 +684,7 @@ func _on_hit_received(dmg: float, knockback: Vector3, _source_position: Vector3)
 	if is_dashing or invuln_timer > 0.0 or shield_timer > 0.0:
 		return
 	_knockback_velocity = knockback * 1.1
-	_flash_timer = 0.16
+	_flash_timer = 0.10
 	damaged_at.emit(global_position + Vector3(0.0, 1.1, 0.0), dmg)
 
 
@@ -658,7 +705,7 @@ func _on_died() -> void:
 func _update_flash(delta: float) -> void:
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(0.0, _flash_timer - delta)
-		_update_flash_shader(clampf(_flash_timer / 0.16, 0.0, 1.0))
+		_update_flash_shader(clampf(_flash_timer / 0.04, 0.0, 1.0)) # Full white, then a 40 ms tail.
 	else:
 		_update_flash_shader(0.0)
 

@@ -54,6 +54,10 @@ var tier_name: String = "NORMAL"
 var archetype_id: String = "sentinel"
 var is_boss: bool = false
 var _custom_rig_holder: Node3D = null
+var _telegraph_decal: MeshInstance3D = null
+var _recoil: float = 0.0
+var _recoil_dir: Vector3 = Vector3.ZERO
+var _death_tween: Tween = null
 
 var last_known_pos: Vector3 = Vector3.ZERO
 var has_line_of_sight: bool = false
@@ -189,6 +193,8 @@ func apply_realm_archetype(spec: Dictionary) -> void:
 	set_meta("enemy_tier", tier_name)
 	set_meta("enemy_archetype", archetype_id)
 	set_meta("is_boss", is_boss)
+	if is_boss:
+		_build_telegraph_decal()
 
 
 func set_target(new_target: Node3D) -> void:
@@ -310,6 +316,7 @@ func reset_enemy(spawn_position: Vector3) -> void:
 		health_component.reset_health()
 
 	_update_flash_shader(0.0)
+	_restore_rig()
 	_set_core_glow(_base_core_color, 1.6)
 	_set_state(AIState.IDLE)
 
@@ -344,6 +351,7 @@ func _check_ray_los(act: Node3D) -> bool:
 
 func _physics_process(delta: float) -> void:
 	_update_flash(delta)
+	_update_recoil(delta)
 	_apply_gravity(delta)
 
 	if current_state == AIState.DEAD:
@@ -434,7 +442,9 @@ func _physics_process(delta: float) -> void:
 			var progress: float = clampf(_state_timer / maxf(0.01, telegraph_duration), 0.0, 1.0)
 			if progress < 0.65 and target_alive:
 				_face_direction(_get_direction_to_target(), delta * 0.7)
-			if telegraph_ring != null:
+			if is_boss:
+				_update_telegraph_decal(progress)
+			elif telegraph_ring != null:
 				telegraph_ring.visible = true
 				telegraph_ring.scale = Vector3.ONE * lerpf(0.65, 1.15, progress)
 			_set_core_glow(Color(1.0, 0.62, 0.16, 1.0), lerpf(2.0, 4.8, progress))
@@ -512,6 +522,8 @@ func _set_state(next_state: AIState) -> void:
 		attack_hitbox.set_active(false)
 	if next_state != AIState.TELEGRAPH and telegraph_ring != null:
 		telegraph_ring.visible = false
+	if next_state != AIState.TELEGRAPH and _telegraph_decal != null:
+		_telegraph_decal.visible = false
 
 	match next_state:
 		AIState.IDLE:
@@ -605,7 +617,10 @@ func _on_hit_received(dmg: float, knockback: Vector3, _source_position: Vector3)
 	if current_state == AIState.DEAD:
 		return
 	_knockback_velocity = knockback
-	_flash_timer = 0.16
+	_flash_timer = 0.10
+	if visual_root != null and knockback.length_squared() > 0.01:
+		_recoil = 1.0
+		_recoil_dir = (visual_root.global_transform.basis.inverse() * knockback).normalized()
 	damaged_at.emit(global_position + Vector3(0.0, 1.35, 0.0), dmg)
 	if current_state != AIState.ATTACK:
 		_set_state(AIState.STAGGER)
@@ -623,13 +638,68 @@ func _on_died() -> void:
 	if telegraph_ring != null:
 		telegraph_ring.visible = false
 	_set_core_glow(Color(0.25, 0.12, 0.18, 1.0), 0.15)
+	_fall_down()
 	defeated.emit()
+
+
+## Visual-only flinch away from the blow (the mesh tips back; hitboxes stay put).
+func _update_recoil(delta: float) -> void:
+	if _custom_rig_holder == null or current_state == AIState.DEAD:
+		return
+	_recoil = move_toward(_recoil, 0.0, delta * 5.0)
+	var amt: float = _recoil * (0.12 if is_boss else 0.34)
+	_custom_rig_holder.rotation = Vector3(_recoil_dir.z * amt, 0.0, -_recoil_dir.x * amt)
+	_custom_rig_holder.position = _recoil_dir * amt * 0.9
+
+
+func _build_telegraph_decal() -> void:
+	if _telegraph_decal != null or visual_root == null:
+		return
+	# Sized to the AttackHitbox (2.4 wide, reaching z 0.3..2.6) so the warning is honest.
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2.4, 2.3)
+	_telegraph_decal = MeshInstance3D.new()
+	_telegraph_decal.name = "BossTelegraphDecal"
+	_telegraph_decal.mesh = plane
+	_telegraph_decal.material_override = CombatFX.shader_material("res://assets/shaders/telegraph.gdshader", {"fill": 0.0})
+	_telegraph_decal.position = Vector3(0.0, 0.14, 1.45)
+	_telegraph_decal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_telegraph_decal.visible = false
+	visual_root.add_child(_telegraph_decal)
+
+
+func _update_telegraph_decal(progress: float) -> void:
+	if _telegraph_decal == null:
+		return
+	_telegraph_decal.visible = true
+	(_telegraph_decal.material_override as ShaderMaterial).set_shader_parameter("fill", progress)
+
+
+func _fall_down() -> void:
+	if _custom_rig_holder == null:
+		return
+	var dur: float = 1.1 if is_boss else 0.45
+	_death_tween = create_tween()
+	_death_tween.tween_property(_custom_rig_holder, "rotation:x", -PI * 0.5, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_death_tween.tween_interval(0.5)
+	_death_tween.tween_property(_custom_rig_holder, "scale", Vector3.ONE * 0.01, 0.5)
+	_death_tween.tween_callback(_custom_rig_holder.hide)
+
+
+func _restore_rig() -> void:
+	if _death_tween != null:
+		_death_tween.kill()
+		_death_tween = null
+	_recoil = 0.0
+	if _custom_rig_holder != null:
+		_custom_rig_holder.transform = Transform3D.IDENTITY
+		_custom_rig_holder.visible = true
 
 
 func _update_flash(delta: float) -> void:
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(0.0, _flash_timer - delta)
-		_update_flash_shader(clampf(_flash_timer / 0.16, 0.0, 1.0))
+		_update_flash_shader(clampf(_flash_timer / 0.04, 0.0, 1.0))
 	else:
 		_update_flash_shader(0.0)
 

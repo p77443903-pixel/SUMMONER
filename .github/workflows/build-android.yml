@@ -59,6 +59,7 @@ jobs:
           godot4 --headless --path . -s res://tests/test_world_upgrade.gd
           godot4 --headless --path . -s res://tests/test_realism_feel.gd
           godot4 --headless --path . -s res://tests/test_save_persistence.gd
+          godot4 --headless --path . -s res://tests/test_combat_feel.gd
 
       - name: Configure debug keystore & Godot editor settings
         env:

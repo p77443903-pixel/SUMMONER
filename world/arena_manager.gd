@@ -289,6 +289,7 @@ func _apply_atmosphere(d: Dictionary) -> void:
 		# runs ACES tonemapping + Glow; only the strength shifts per-realm atmosphere).
 		env.glow_enabled = true
 		env.glow_intensity = float(d.get("glow_intensity", 0.55))
+		env.tonemap_exposure = float(d.get("exposure", 0.98))
 
 	if sun_light != null:
 		sun_light.light_color = d["sun_color"] as Color

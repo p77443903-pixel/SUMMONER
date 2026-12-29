@@ -29,6 +29,14 @@ const SFX_PATHS: Dictionary = {
 	&"zone_warning": "res://assets/audio/zone_warning.wav",
 	&"low_hp": "res://assets/audio/low_hp.wav",
 	&"footstep": "res://assets/audio/footstep.wav",
+	&"impact_sword": "res://assets/audio/impact_sword.wav",
+	&"impact_scythe": "res://assets/audio/impact_scythe.wav",
+	&"swing_sword": "res://assets/audio/swing_sword.wav",
+	&"swing_scythe": "res://assets/audio/swing_scythe.wav",
+	&"boss_windup": "res://assets/audio/boss_windup.wav",
+	&"boss_roar": "res://assets/audio/boss_roar.wav",
+	&"boss_death": "res://assets/audio/boss_death.wav",
+	&"summon_rumble": "res://assets/audio/summon_rumble.wav",
 }
 
 const AMBIENCE_PATHS: Dictionary = {
@@ -60,6 +68,11 @@ var _last_play_ms: Dictionary = {}
 func _ready() -> void:
 	for key: StringName in SFX_PATHS.keys():
 		var path: String = SFX_PATHS[key] as String
+		# Audio slot: a recorded file in assets/audio/custom/ overrides the synthesised one.
+		for ext: String in ["ogg", "wav"]:
+			var custom: String = "res://assets/audio/custom/%s.%s" % [key, ext]
+			if ResourceLoader.exists(custom):
+				path = custom
 		if ResourceLoader.exists(path):
 			var stream := load(path) as AudioStream
 			if stream != null:

@@ -19,6 +19,7 @@ var ability_executor: AbilityExecutor
 var playzone: PlayzoneManager
 var gfx_settings: GraphicsSettings
 var inventory: InventorySystem
+var combat_feel: CombatFeel
 
 var _lobby_orbit_angle: float = 0.0
 var _dust_timer: float = 0.0
@@ -53,6 +54,12 @@ func _ready() -> void:
 
 	_load_persisted_settings()
 	_apply_current_gfx()
+
+	combat_feel = CombatFeel.new()
+	combat_feel.fighter = fighter
+	combat_feel.camera_rig = camera_rig
+	combat_feel.audio = audio
+	add_child(combat_feel)
 
 	_wire_signals()
 	_apply_preview(current_champion_id, current_arena_id)
@@ -175,6 +182,7 @@ func enter_arena(champion_id: String, arena_id: String, play_intro: bool = false
 	current_champion_id = champion_id
 	current_arena_id = arena_id
 	current_matchup = ChampionRegistry.get_matchup_info(champion_id, arena_id)
+	combat_feel.reset()
 	in_match = true
 
 	var champ_data: Dictionary = ChampionRegistry.get_champion(champion_id)
@@ -228,11 +236,11 @@ func enter_arena(champion_id: String, arena_id: String, play_intro: bool = false
 		var accent: Color = champ_data.get("accent_color", Color(0.42, 0.82, 1.0)) as Color
 		ritual.play(fighter, camera_rig, arena_manager.get_arena_geometry(), accent)
 		if audio != null:
-			audio.play_sfx(&"gate_unseal", -3.0)
+			audio.play_sfx(&"summon_rumble", 0.0)
 	else:
 		hud.visible = true
 		if audio != null:
-			audio.play_sfx(&"boss_spawn", -6.0)
+			audio.play_sfx(&"boss_roar", -2.0)
 
 
 func _on_ritual_finished() -> void:
@@ -241,12 +249,13 @@ func _on_ritual_finished() -> void:
 	if arena_manager != null:
 		arena_manager.set_mobs_frozen(false)
 	if audio != null:
-		audio.play_sfx(&"boss_spawn", -6.0)
+		audio.play_sfx(&"boss_roar", -2.0)
 
 
 func reset_match() -> void:
 	if not in_match:
 		return
+	combat_feel.reset()
 	var champ_data: Dictionary = ChampionRegistry.get_champion(current_champion_id)
 	var dmg_mult: float = float(current_matchup["damage_multiplier"])
 	if ability_executor != null:
@@ -271,6 +280,7 @@ func reset_match() -> void:
 
 
 func return_to_lobby() -> void:
+	combat_feel.reset()
 	if ritual_active and ritual != null:
 		ritual.skip()
 		ritual_active = false
@@ -345,17 +355,18 @@ func _wire_mob_feedback() -> void:
 		mob.telegraph_started.connect(
 			func() -> void:
 				if audio != null:
-					audio.play_sfx(&"enemy_telegraph", -5.5)
+					if mob.is_boss:
+						audio.play_sfx(&"boss_windup", -1.0)
+					else:
+						audio.play_sfx(&"enemy_telegraph", -5.5)
 		)
 		mob.damaged_at.connect(
 			func(pos: Vector3, dmg: float) -> void:
 				if vfx != null:
-					var col: Color = fighter.champion_data.get("slash_color", Color(1.0, 0.88, 0.32)) as Color
-					vfx.spawn_hit_sparks(pos, col)
 					vfx.spawn_damage_number(pos, dmg, false)
-				if audio != null:
-					audio.play_sfx(&"hit_impact", -2.5, randf_range(0.94, 1.08))
 		)
+		if mob.is_boss:
+			mob.defeated.connect(func() -> void: combat_feel.boss_down(mob))
 	for rival: RivalChampion in arena_manager.active_rivals:
 		if not is_instance_valid(rival):
 			continue
@@ -408,22 +419,19 @@ func _wire_signals() -> void:
 		func() -> void:
 			if audio != null:
 				audio.play_sfx(&"jump", -6.0)
-			if vfx != null:
-				vfx.spawn_dust_puff(fighter.global_position + Vector3(0.0, 0.08, 0.0))
+			combat_feel.jumped()
 	)
 	fighter.landed.connect(
 		func(impact_speed: float) -> void:
 			if audio != null:
 				audio.play_sfx(&"footstep", -6.0, clampf(0.76 - impact_speed * 0.008, 0.58, 0.85))
-			if vfx != null:
-				vfx.spawn_dust_puff(fighter.global_position + Vector3(0.0, 0.08, 0.0))
+			combat_feel.landed(impact_speed)
 			if camera_rig != null and impact_speed > 9.0:
 				camera_rig.trigger_shake(clampf(impact_speed * 0.007, 0.05, 0.14), 0.12)
 	)
 	fighter.hit_landed_on.connect(
-		func(_pos: Vector3, _dmg: float) -> void:
-			if camera_rig != null:
-				camera_rig.trigger_shake(0.11, 0.10)
+		func(pos: Vector3, dmg: float) -> void:
+			combat_feel.enemy_hit(pos, dmg)
 	)
 	fighter.dashed.connect(
 		func() -> void:
@@ -435,19 +443,28 @@ func _wire_signals() -> void:
 	fighter.attack_started.connect(
 		func(atk_type: String) -> void:
 			if audio != null:
-				audio.play_sfx(&"sword_swing", -4.0, 1.55 if atk_type == "ranged_rifle" else randf_range(0.95, 1.12))
+				match fighter.champion_id:
+					"aurelius":
+						audio.play_sfx(&"swing_sword", -4.0, randf_range(0.92, 1.04))
+					"vesper":
+						audio.play_sfx(&"swing_scythe", -4.0, randf_range(0.94, 1.06))
+					_:
+						audio.play_sfx(&"sword_swing", -4.0, 1.55 if atk_type == "ranged_rifle" else randf_range(0.95, 1.12))
 	)
 	fighter.damaged_at.connect(
 		func(pos: Vector3, dmg: float) -> void:
 			if vfx != null:
-				vfx.spawn_hit_sparks(pos, Color(1.0, 0.34, 0.36))
 				vfx.spawn_damage_number(pos, dmg, true)
 			if hud != null:
 				hud.trigger_hit_flash(clampf(dmg / 40.0, 0.32, 0.72))
 			if camera_rig != null:
-				camera_rig.trigger_shake(0.18, 0.16)
+				camera_rig.trigger_shake(0.10, 0.14)
 			if audio != null:
 				audio.play_sfx(&"hit_impact", -2.5, 0.82)
+	)
+	fighter.hurtbox.hit_received.connect(
+		func(dmg: float, _knockback: Vector3, source: Vector3) -> void:
+			combat_feel.player_hit(dmg, source)
 	)
 	fighter.defeated.connect(
 		func() -> void:

@@ -100,6 +100,9 @@ func apply_biome(d: Dictionary) -> void:
 	if d.is_empty():
 		return
 	_configure_environment()
+	if world_environment != null and world_environment.environment != null:
+		# Bright realms override the default exposure so characters and effects stay readable.
+		world_environment.environment.tonemap_exposure = float(d.get("exposure", EXPOSURE))
 
 	var env: Environment = world_environment.environment if world_environment != null else null
 	if env != null:

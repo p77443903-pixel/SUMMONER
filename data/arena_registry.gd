@@ -33,7 +33,7 @@ const ARENAS: Dictionary = {
 		"ambient_energy": 0.28,
 		"sun_color": Color(1.0, 0.90, 0.68),
 		"sun_energy": 0.80,
-		"exposure": 0.6, # White marble washed out combat effects at the default exposure.
+		"exposure": 0.5, # White marble washed out combat effects at the default exposure.
 		"sun_rot_x": -32.0,
 		"sun_rot_y": -38.0,
 		"fog_color": Color(0.84, 0.84, 0.96),

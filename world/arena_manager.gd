@@ -9,20 +9,25 @@ signal all_mobs_defeated()
 signal boss_defeated(world_pos: Vector3)
 signal chest_opened(chest: ArenaLootChest, loot_data: Dictionary, by_node: Node3D)
 signal trap_triggered(trap_kind: String, world_pos: Vector3)
+signal rival_defeated(rival_name: String, remaining: int, world_pos: Vector3)
 
 @export var mob_scene: PackedScene
+@export var rival_scene: PackedScene
+@export var rivals_per_match: int = 2
 @export var world_environment: WorldEnvironment
 @export var sun_light: DirectionalLight3D
 
 var current_arena_id: String = "heaven_kingdom"
 var current_arena_data: Dictionary = {}
 var active_mobs: Array[SentinelEnemy] = []
+var active_rivals: Array[RivalChampion] = []
 var active_chests: Array[ArenaLootChest] = []
 var active_traps: Array[ArenaTrap] = []
 var active_wildlife: Array[ArenaWildlife] = []
 
 var _arena_geometry: Node3D
 var _mobs_root: Node3D
+var _rivals_root: Node3D
 var _custom_arenas: Dictionary = {}
 var _victory_emitted: bool = false
 var _boss_reward_spawned: bool = false
@@ -39,6 +44,10 @@ func _ready() -> void:
 	_mobs_root = Node3D.new()
 	_mobs_root.name = "RealmMobs"
 	add_child(_mobs_root)
+
+	_rivals_root = Node3D.new()
+	_rivals_root.name = "RivalChampions"
+	add_child(_rivals_root)
 
 
 func _process(delta: float) -> void:
@@ -81,6 +90,9 @@ func set_mobs_frozen(frozen: bool) -> void:
 	for m: SentinelEnemy in active_mobs:
 		if is_instance_valid(m):
 			m.set_physics_process(not frozen)
+	for r: RivalChampion in active_rivals:
+		if is_instance_valid(r):
+			r.set_physics_process(not frozen)
 
 
 func load_arena(arena_id: String, target: Node3D, spawn_mobs: bool = true) -> void:
@@ -97,8 +109,10 @@ func load_arena(arena_id: String, target: Node3D, spawn_mobs: bool = true) -> vo
 	ArenaBuilder.build_arena(_arena_geometry, current_arena_data)
 	_wire_world_entities(target)
 	_clear_mobs()
+	_clear_rivals()
 	if spawn_mobs:
 		_spawn_realm_mobs(target)
+		_spawn_rivals(target)
 	arena_loaded.emit(arena_id, current_arena_data)
 
 
@@ -111,6 +125,24 @@ func reset_mobs(target: Node3D) -> void:
 		if is_instance_valid(m):
 			m.set_target(target)
 			m.reset_enemy(pts[i] as Vector3)
+
+
+func reset_rivals(target: Node3D) -> void:
+	var pts: Array[Vector3] = _rival_spawn_positions()
+	for i: int in range(active_rivals.size()):
+		var r: RivalChampion = active_rivals[i]
+		if not is_instance_valid(r):
+			continue
+		r.primary_target = target
+		r.reset_rival(pts[i] if i < pts.size() else get_player_spawn())
+
+
+func get_living_rival_count() -> int:
+	var count: int = 0
+	for r: RivalChampion in active_rivals:
+		if is_instance_valid(r) and r.is_alive():
+			count += 1
+	return count
 
 
 func get_living_mob_count() -> int:
@@ -178,6 +210,19 @@ func get_detected_enemies(player_pos: Vector3, detect_range: float = 68.0) -> Ar
 				"tier": m.tier_name,
 				"name": m.mob_display_name,
 				"dist": sqrt(d2),
+			})
+	for r: RivalChampion in active_rivals:
+		if not is_instance_valid(r) or not r.is_alive():
+			continue
+		var rd2: float = Vector2(r.global_position.x - player_pos.x, r.global_position.z - player_pos.z).length_squared()
+		if rd2 <= r2:
+			list.append({
+				"pos": Vector2(r.global_position.x, r.global_position.z),
+				"is_boss": false,
+				"is_rival": true,
+				"tier": "RIVAL",
+				"name": r.rival_display_name,
+				"dist": sqrt(rd2),
 			})
 	return list
 
@@ -281,8 +326,82 @@ func _on_boss_defeated(boss_ref: WeakRef) -> void:
 
 
 func _on_mob_defeated() -> void:
+	_check_all_defeated()
+
+
+func _clear_rivals() -> void:
+	for r: RivalChampion in active_rivals:
+		if is_instance_valid(r):
+			r.queue_free()
+	active_rivals.clear()
+
+
+func _rival_spawn_positions() -> Array[Vector3]:
+	var base: Vector3 = get_player_spawn()
+	var out: Array[Vector3] = []
+	var offsets: Array[Vector3] = [Vector3(-10.5, 0.0, -11.5), Vector3(10.5, 0.0, -13.5), Vector3(0.0, 0.0, -15.0)]
+	for i: int in range(maxi(1, rivals_per_match)):
+		var off: Vector3 = offsets[i % offsets.size()] if i < offsets.size() else Vector3(6.0 * ((i % 2) * 2 - 1), 0.0, -12.0 - float(i / 2) * 5.0)
+		out.append(base + off)
+	return out
+
+
+func _pick_rival_champion_ids(player_champ_id: String, count: int) -> Array[String]:
+	var candidates: Array[String] = []
+	for cid: String in ChampionRegistry.ORDER:
+		if cid != player_champ_id:
+			candidates.append(cid)
+	var picked: Array[String] = []
+	if candidates.is_empty():
+		return picked
+	var start: int = posmod(hash(current_arena_id), candidates.size())
+	for i: int in range(mini(count, candidates.size())):
+		picked.append(candidates[(start + i) % candidates.size()])
+	return picked
+
+
+func spawn_rival_for_test(champ_id: String, display_name: String, target: Node3D, spawn_pos: Vector3) -> RivalChampion:
+	## Test/utility hook: spawn a single configured rival directly under RivalChampions.
+	if rival_scene == null:
+		return null
+	var rival := rival_scene.instantiate() as RivalChampion
+	_rivals_root.add_child(rival)
+	rival.configure_rival(champ_id, display_name, target, self)
+	rival.reset_rival(spawn_pos)
+	rival.defeated.connect(func() -> void: _on_rival_defeated(rival))
+	active_rivals.append(rival)
+	return rival
+
+
+func _spawn_rivals(target: Node3D) -> void:
+	if rival_scene == null or rivals_per_match <= 0:
+		return
+	var player_champ: String = "aurelius"
+	if target is Fighter:
+		player_champ = (target as Fighter).champion_id
+	var ids: Array[String] = _pick_rival_champion_ids(player_champ, rivals_per_match)
+	var pts: Array[Vector3] = _rival_spawn_positions()
+	for i: int in range(ids.size()):
+		var cid: String = ids[i]
+		var data: Dictionary = ChampionRegistry.get_champion(cid)
+		var display_name: String = str(data.get("name", cid.capitalize()))
+		var pos: Vector3 = pts[i] if i < pts.size() else get_player_spawn()
+		spawn_rival_for_test(cid, display_name, target, pos)
+
+
+func _on_rival_defeated(rival: RivalChampion) -> void:
 	if _victory_emitted:
 		return
-	if get_living_mob_count() == 0:
+	var rname: String = rival.rival_display_name if is_instance_valid(rival) else "RIVAL"
+	var pos: Vector3 = rival.global_position if is_instance_valid(rival) else Vector3.ZERO
+	var remaining: int = get_living_rival_count()
+	rival_defeated.emit(rname, remaining, pos)
+	_check_all_defeated()
+
+
+func _check_all_defeated() -> void:
+	if _victory_emitted:
+		return
+	if get_living_mob_count() == 0 and get_living_rival_count() == 0:
 		_victory_emitted = true
 		all_mobs_defeated.emit()

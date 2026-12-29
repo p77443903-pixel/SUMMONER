@@ -39,6 +39,8 @@ pointing/emulate_mouse_from_touch=true
 3d_physics/layer_6="PlayerHurtbox"
 3d_physics/layer_7="EnemyHurtbox"
 3d_physics/layer_8="Interactable"
+3d_physics/layer_9="RivalAttack"
+3d_physics/layer_10="RivalHurtbox"
 
 [rendering]
 

@@ -100,6 +100,10 @@ var _toon_materials: Array[ShaderMaterial] = []
 var _slash_mat: StandardMaterial3D
 var _contact_shadow: MeshInstance3D = null
 
+# Ranged projectile collision overrides (PlayerAttack layer/mask by default; AI rivals retune).
+var projectile_layer: int = 8
+var projectile_mask: int = 577 # World (1) | EnemyHurtbox (64) | RivalHurtbox (512)
+
 
 func _ready() -> void:
 	if attack_hitbox != null:
@@ -530,6 +534,8 @@ func _fire_rifle_projectile() -> void:
 	var dir: Vector3 = _get_visual_forward()
 	var proj := FighterProjectile.new()
 	get_parent().add_child(proj)
+	proj.collision_layer = projectile_layer
+	proj.collision_mask = projectile_mask
 	proj.launch(origin, dir, get_effective_damage(), _projectile_speed, _attack_knockback, _projectile_lifetime, _slash_color)
 	proj.hit_target.connect(func(p: Vector3, d: float) -> void: hit_landed_on.emit(p, d))
 	_muzzle_flash_timer = 0.07

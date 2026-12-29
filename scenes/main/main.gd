@@ -254,6 +254,7 @@ func reset_match() -> void:
 	if inventory != null:
 		inventory.reset_for_champion(champ_data)
 	arena_manager.reset_mobs(fighter)
+	arena_manager.reset_rivals(fighter)
 	if playzone != null:
 		var arena_r: float = float(arena_manager.current_arena_data.get("radius", 200.0))
 		playzone.start_zone(fighter, maxf(24.0, arena_r - 10.0))
@@ -333,6 +334,22 @@ func _wire_mob_feedback() -> void:
 					vfx.spawn_damage_number(pos, dmg, false)
 				if audio != null:
 					audio.play_sfx(&"hit_impact", -2.5, randf_range(0.94, 1.08))
+		)
+	for rival: RivalChampion in arena_manager.active_rivals:
+		if not is_instance_valid(rival):
+			continue
+		rival.attack_started.connect(
+			func(atk_type: String) -> void:
+				if audio != null:
+					audio.play_sfx(&"sword_swing", -8.0, 1.55 if atk_type == "ranged_rifle" else randf_range(0.82, 0.96))
+		)
+		rival.damaged_at.connect(
+			func(pos: Vector3, dmg: float) -> void:
+				if vfx != null:
+					vfx.spawn_hit_sparks(pos, Color(1.0, 0.62, 0.24))
+					vfx.spawn_damage_number(pos, dmg, false)
+				if audio != null:
+					audio.play_sfx(&"hit_impact", -3.0, randf_range(1.02, 1.18))
 		)
 
 
@@ -494,6 +511,15 @@ func _wire_signals() -> void:
 				audio.play_sfx(&"chest_open", -1.5)
 			if vfx != null:
 				vfx.spawn_seal_burst(pos + Vector3(0.0, 1.4, 0.0))
+	)
+	arena_manager.rival_defeated.connect(
+		func(rival_name: String, remaining: int, pos: Vector3) -> void:
+			if hud != null:
+				hud.show_toast("%s ELIMINATED  •  RIVALS LEFT: %d" % [rival_name.to_upper(), remaining], Color(1.0, 0.62, 0.24), 3.4)
+			if audio != null:
+				audio.play_sfx(&"seal_collect", -3.0, 1.12)
+			if vfx != null:
+				vfx.spawn_seal_burst(pos + Vector3(0.0, 1.2, 0.0))
 	)
 
 	hud.move_input_changed.connect(func(v: Vector2) -> void: fighter.set_virtual_move(v))

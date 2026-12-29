@@ -96,9 +96,12 @@ func _run() -> void:
 	_assert(fighter.global_position.distance_to(dash_start) > 2.2, "DASH produces crisp burst movement")
 	fighter.set_virtual_move(Vector2.ZERO)
 
-	# 7. Verify defeating all mobs displays 'REALM CONQUERED' (NOT 'Booyah')!
+	# 7. Verify defeating all realm mobs + AI Rival Champions displays 'REALM CONQUERED' (NOT 'Booyah')!
 	for m: SentinelEnemy in am.active_mobs:
 		m.health_component.take_damage(999.0)
+	for r: RivalChampion in am.active_rivals:
+		if is_instance_valid(r) and r.is_alive():
+			r.health_component.take_damage(999.0)
 	await _wait(4)
 	_assert(hud.modal_panel.visible and hud.modal_title_label.text == "REALM CONQUERED", "Victory modal displays 'REALM CONQUERED'")
 	_assert(not hud.modal_title_label.text.to_lower().contains("booyah"), "Victory modal does NOT use 'Booyah'")
@@ -106,7 +109,7 @@ func _run() -> void:
 	# 8. Verify RESET and RETURN TO LOBBY buttons/flows!
 	main.call("reset_match")
 	await _wait(4)
-	_assert(not hud.modal_panel.visible and am.get_living_mob_count() == 9, "reset_match hides modal and respawns all 9 mobs")
+	_assert(not hud.modal_panel.visible and am.get_living_mob_count() == 9 and am.get_living_rival_count() == 2, "reset_match hides modal and respawns all 9 mobs + 2 rival champions")
 	main.call("return_to_lobby")
 	await _wait(4)
 	_assert(lobby.visible and not hud.visible, "return_to_lobby returns cleanly to SUMMON GATE")

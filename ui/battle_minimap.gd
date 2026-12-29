@@ -126,6 +126,10 @@ func _draw() -> void:
 			])
 			draw_colored_polygon(pts, Color(1.0, 0.22, 0.26, 0.95))
 			draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color(1.0, 0.86, 0.24), 1.4)
+		elif bool(e.get("is_rival", false)):
+			draw_circle(ep, 5.0 + pulse * 1.6, Color(1.0, 0.56, 0.16, 0.32 * pulse))
+			draw_circle(ep, 3.6, Color(1.0, 0.60, 0.18, 0.98))
+			draw_arc(ep, 5.6, 0.0, TAU, 16, Color(1.0, 0.88, 0.36, 0.90), 1.3)
 		else:
 			draw_circle(ep, 3.6 + pulse * 2.2, Color(1.0, 0.24, 0.24, 0.35 * pulse))
 			draw_circle(ep, 3.2, Color(1.0, 0.22, 0.24, 0.98))

@@ -16,13 +16,13 @@
 - [x] Polished `SummonGateLobby` (clean `B. CHOOSE YOUR ARENA` header + S1/S2/ULT names in info bar)
 - [x] Verified `25/25` Sprint 1 + `47/47` Sprint 2 automated tests and inspected 5 OpenGL renders
 
-## Sprint 3 — AI Rival Champions & Shrinking Zone (Next)
-- [ ] AI Rival Champions reusing the shared `Fighter` controller (PvPvE skirmishes!)
-- [ ] Dynamic shrinking dimensional safe zone ring + elimination feed
+## Sprint 3 — AI Rival Champions & Shrinking Zone (Completed — `v0.11.0`)
+- [x] AI Rival Champions reusing the shared `Fighter` controller (PvPvE skirmishes, chase/strafe/dash AI, melee + ranged kits, floating name tags)
+- [x] Dynamic shrinking dimensional safe zone ring + elimination feed (rival elimination toast + victory gate, `v0.7.0`–`v0.11.0`)
 
 ## Sprint 4 — Hell Realm Sub-Dimension
 - [ ] Activate the reserved `hell_realm` slot with lava/obsidian arena layout & hazards
 
 ## Sprint 5 — Demon Lord & Release Polish
 - [ ] Multi-phase **Demon Lord** boss encounter inside Hell Realm
-- [ ] Persistent save/progression system (unlocked rewards, gold), Android hardware profiling & Play Store AAB release
+- [ ] Persistent save/progression system (unlocked rewards, gold; settings persistence shipped in `v0.11.0`), Android hardware profiling & Play Store AAB release

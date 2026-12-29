@@ -144,3 +144,16 @@
   - Visual comparison renders (`v09_heaven`, `v09_military`, `v09_temple`, `v09_jump_shadow_hit`) verified Bosses now start **`IDLE`** behind solid cover (instead of psychic `CHASING`), transition to **`SEARCHING`** when LOS breaks, `MTN: FULL` aligns cleanly on the top-right bar, and gold/crystal specular highlights pop against matte marble.
   - Caught & fixed 2 real issues during verification: (1) missing `MTN` / `HitVignette` lines from a parallel edit race on `battle_hud.gd`, and (2) missing dash-cancel edit from a parallel edit race on `fighter.gd` — both verified fixed in final renders & `20/20` green test run.
 - **Untested Conditions**: Physical Android GPU/frame-time profiling (16.7ms budget for 60 FPS) and live multi-touch play feel on a handset remain unverified in this headless VM.
+
+## Session — v0.10.x Docs, Settings Persistence & v0.11.0 AI Rival Champions (`2026-12-29`)
+- **Local verification**: Installed Godot 4.8 (`pkg install godot` in Termux, aarch64), ran full headless suite on main (`v0.10.2`): 26 + 47 + 63 + 20 = **156/156 passed**.
+- **SaveManager merged**: Fast-forward merged `feat/settings-persistence` into main (`70b040e`) and pushed; GFX preset, audio mute/volumes, and Reduced Motion now persist in `user://summoner_save.cfg`. New `tests/test_save_persistence.gd` passes **21/21**; full suite **177/177**.
+- **Sprint 3 — AI Rival Champions (`v0.11.0`)**:
+  - New `entities/fighters/rival_champion.gd` (+ `.tscn`): `RivalChampion extends Fighter` AI brain — perception/aggro, leash/home return, chase, strafe, gap-close/evasive dash, stuck recovery, melee swings and ranged rifle projectiles. Rivals pick distinct champions from `ChampionRegistry.ORDER` (excluding the player), use champion stats/visuals, and show a billboard `RIVAL • NAME` tag.
+  - PvPvE collision layers: added Layer 9 `RivalAttack` / Layer 10 `RivalHurtbox`; updated player hitbox/projectile and Sentinel attack masks so rivals both deal and take damage from player and mobs; rival ranged projectiles use layer 256 / mask 97.
+  - `ArenaManager`: spawns 2 rivals per match on offset spawn positions, clears/resets them with matches, exposes `get_living_rival_count()`, `reset_rivals()`, `spawn_rival_for_test()`, includes rival markers in radar data, freezes rivals during the Summoning Ritual, emits `rival_defeated(name, remaining, pos)` and gates `all_mobs_defeated` victory on mobs **and** rivals.
+  - `main.gd`: wires rival attack/damage SFX+VFX feedback, elimination toast (`NAME ELIMINATED • RIVALS LEFT: N`), and rival reset on match reset. Minimap draws rivals as orange ringed markers.
+  - New `tests/test_rival_champions.gd`: **25/25 passed** (spawn config, radar markers, chase, melee/ranged damage both ways, elimination feed, rival-gated victory, reset respawn).
+  - Updated `tests/test_worlds_collide_s1.gd` and `s2.gd` victory expectations to eliminate rivals too; CI workflow runs the new test; version bumped to `0.11.0` (versionCode 14).
+  - Full local suite after changes: 26 + 47 + 63 + 20 + 21 + 25 = **202/202 passed**.
+- **Known limitations**: Rivals use basic champion weapons/dash (signature S1/S2/ULT abilities not yet AI-cast); arena mobs do not proactively target rivals (rivals can brawl them and mobs hit rivals via attack masks); no visual OpenGL render captured on device this session.

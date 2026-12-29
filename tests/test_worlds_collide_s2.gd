@@ -232,10 +232,13 @@ func _run() -> void:
 	_assert(cam.current_distance < cam.spring_length - 1.0 and blocked_dist < 3.5, "Camera3D pulls forward when obstructed (dist=%.2f, actual=%.2f)" % [cam.current_distance, blocked_dist])
 	wall.queue_free()
 
-	# 11. Sprint 1 Victory modal regression.
+	# 11. Sprint 1 Victory modal regression (now also requires eliminating AI Rival Champions).
 	for m: SentinelEnemy in arena_mgr.active_mobs:
 		if is_instance_valid(m) and m.hurtbox != null:
 			m.hurtbox.receive_hit(999.0, 0.0, fighter.global_position)
+	for r: RivalChampion in arena_mgr.active_rivals:
+		if is_instance_valid(r) and r.is_alive() and r.hurtbox != null:
+			r.hurtbox.receive_hit(999.0, 0.0, fighter.global_position)
 	await _wait_physics(3)
 	_assert(hud.modal_panel.visible and hud.modal_title_label.text == "REALM CONQUERED", "Victory modal still displays 'REALM CONQUERED'")
 

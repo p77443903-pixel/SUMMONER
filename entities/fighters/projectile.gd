@@ -16,8 +16,8 @@ var _spent: bool = false
 
 
 func _ready() -> void:
-	collision_layer = 8 # Layer 4: PlayerAttack (future AI rivals override)
-	collision_mask = 65 # World (1) | EnemyHurtbox (64)
+	collision_layer = 8 # Layer 4: PlayerAttack (AI rivals override to RivalAttack)
+	collision_mask = 577 # World (1) | EnemyHurtbox (64) | RivalHurtbox (512)
 	monitoring = true
 	monitorable = false
 

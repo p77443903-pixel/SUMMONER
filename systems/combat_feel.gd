@@ -83,7 +83,7 @@ func enemy_hit(pos: Vector3, damage: float) -> void:
 	var now: int = Time.get_ticks_msec()
 	var finisher: bool = false
 	# Only weapon swings build the combo; ability ticks must not freeze the game.
-	if fighter.is_attacking:
+	if fighter.is_attacking and fighter._attack_type != "ranged_rifle":
 		if now - _last_hit_ms > COMBO_WINDOW_MS:
 			combo_count = 0
 		if combo_count == 0 or now - _last_hit_ms > 120: # One swing through a crowd counts once.
@@ -103,7 +103,7 @@ func enemy_hit(pos: Vector3, damage: float) -> void:
 	if scythe:
 		CombatFX.souls(self, contact, dir, 16 if heavy else 8)
 	if audio != null:
-		var sound: StringName = &"impact_scythe" if scythe else &"impact_sword"
+		var sound: StringName = &"impact_scythe" if scythe else (&"hit_impact" if fighter._attack_type == "ranged_rifle" else &"impact_sword")
 		audio.play_sfx(sound, 0.0 if heavy else -3.0, randf_range(0.82, 0.90) if heavy else randf_range(0.96, 1.08))
 	if camera_rig != null:
 		camera_rig.kick(dir, 0.22 if heavy else 0.10)

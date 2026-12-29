@@ -132,3 +132,21 @@ if __name__ == "__main__":
     growl("boss_roar", 1.50, 92, 58, 61, 0.10, 0.92)
     growl("boss_death", 2.00, 80, 28, 67, 0.04, 0.92)
     rumble()
+
+
+def sapphire_shot() -> None:
+    """Arcane bolt: falling chime over a soft burst, deliberately not a gunshot."""
+    dur = 0.22
+    n = int(RATE * dur)
+    air = band(noise(n, 81), 900, 3800)
+    phase, out = 0.0, []
+    for i in range(n):
+        t = i / RATE
+        phase += (1500 - 4200 * t) / RATE
+        out.append(math.sin(TAU * phase) * env(t, 0.004, dur) + math.sin(TAU * 1.503 * phase) * env(t, 0.004, 0.12) * 0.5
+                   + air[i] * env(t, 0.002, 0.09) * 0.7)
+    save("sapphire_shot", out, 0.65)
+
+
+if __name__ == "__main__":
+    sapphire_shot()

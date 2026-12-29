@@ -189,6 +189,19 @@ func update_enemy_hud(mob_name: String, cur: float, max_hp: float, state_name: S
 		enemy_state_label.text = state_name
 
 
+## GOD only: the swap button shows the live stance and ammunition.
+func set_weapon_mode(pistols: bool, ammo: int, reloading: bool) -> void:
+	if swap_button == null:
+		return
+	swap_button.disabled = false
+	if not pistols:
+		swap_button.text = "SWAP\nSWORD\nPISTOL"
+	elif reloading:
+		swap_button.text = "SWAP\nPISTOL\nRELOAD"
+	else:
+		swap_button.text = "SWAP\nPISTOL\n%d" % ammo
+
+
 func update_inventory_hud(summary: Dictionary) -> void:
 	var wname: String = summary.get("weapon_name", "Signature") as String
 	var bonus: int = int(summary.get("damage_bonus", 0.0))

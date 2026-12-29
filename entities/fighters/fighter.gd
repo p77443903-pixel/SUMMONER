@@ -100,6 +100,7 @@ var _toon_materials: Array[ShaderMaterial] = []
 var _slash_mat: StandardMaterial3D
 var _trail_mat: ShaderMaterial = null # Crescent trail (Aurelius & Vesper).
 var _lean_yaw: float = 0.0
+var kit: GodKit = null # GOD-only combat kit (null for every other Champion).
 var _contact_shadow: MeshInstance3D = null
 
 # Ranged projectile collision overrides (PlayerAttack layer/mask by default; AI rivals retune).
@@ -217,6 +218,8 @@ func configure_champion(champ_id: String, damage_mult: float = 1.0) -> void:
 		_rig = ChampionVisualBuilder.build(holder, champion_data)
 		_toon_materials = _rig["materials"] as Array[ShaderMaterial]
 
+	kit = GodKit.new(self) if champ_id == "aurelius" and self is PlayerFighter else null
+
 
 func get_effective_damage() -> float:
 	return (_attack_damage + bonus_weapon_damage) * affinity_damage_multiplier
@@ -268,6 +271,8 @@ func trigger_attack() -> bool:
 		return false
 	if is_attacking or _attack_cooldown_timer > 0.0:
 		return false
+	if kit != null and not kit.prepare_attack():
+		return false
 
 	is_attacking = true
 	_attack_timer = 0.0
@@ -284,6 +289,8 @@ func trigger_attack() -> bool:
 		velocity.x += fwd.x * 2.8
 		velocity.z += fwd.z * 2.8
 
+	if kit != null:
+		kit.attack_performed()
 	attack_started.emit(_attack_type)
 	return true
 
@@ -330,6 +337,8 @@ func _apply_transparency_recursive(node: Node, value: float) -> void:
 
 
 func reset_fighter(spawn_pos: Vector3) -> void:
+	if kit != null:
+		kit.reset()
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
 	_knockback_velocity = Vector3.ZERO
@@ -393,6 +402,8 @@ func _physics_process(delta: float) -> void:
 			visual_root.rotation.x = lerpf(visual_root.rotation.x, -PI * 0.45, delta * 6.0)
 		return
 
+	if kit != null:
+		kit.update(delta)
 	_update_attack_state(delta)
 	_update_movement(delta)
 	_apply_gravity(delta)
@@ -610,6 +621,12 @@ func _update_procedural_animation(delta: float) -> void:
 	if visual_root == null or _rig.is_empty():
 		return
 	visual_root.scale = visual_root.scale.lerp(Vector3.ONE, minf(1.0, delta * 12.0))
+	if _rig.has("cape_chains"): # GOD rig: full pose state machine.
+		_update_lean(delta)
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, 0.0, delta * 12.0)
+		var anim: GodAnimator = kit.animator if kit != null else _npc_animator()
+		anim.animate(self, _rig, delta)
+		return
 
 	var l_arm: Node3D = _rig["left_arm"] as Node3D
 	var r_arm: Node3D = _rig["right_arm"] as Node3D
@@ -656,6 +673,18 @@ func _update_procedural_animation(delta: float) -> void:
 		r_arm.rotation.z = lerpf(r_arm.rotation.z, 0.0, delta * 12.0)
 
 
+var _fallback_animator: GodAnimator = null
+
+
+## Locomotion animation for a GOD model driven by AI (rivals).
+func _npc_animator() -> GodAnimator:
+	if _fallback_animator == null:
+		_fallback_animator = GodAnimator.new()
+	if is_attacking and _fallback_animator.current_action() == "":
+		_fallback_animator.play("sword_1", _attack_duration)
+	return _fallback_animator
+
+
 func _get_visual_forward() -> Vector3:
 	if visual_root != null:
 		return (visual_root.global_transform.basis * Vector3.BACK).normalized()
@@ -673,6 +702,8 @@ func _try_guard_incoming_hit(_dmg: float, source_position: Vector3) -> bool:
 		counterstance_timer = 0.0
 		damage_blocked.emit("PARRY", global_position + Vector3(0.0, 1.2, 0.0))
 		counter_triggered.emit(source_position)
+		if kit != null:
+			kit.on_parry()
 		return true
 	if shield_timer > 0.0:
 		damage_blocked.emit("BLOCK", global_position + Vector3(0.0, 1.2, 0.0))
@@ -683,6 +714,11 @@ func _try_guard_incoming_hit(_dmg: float, source_position: Vector3) -> bool:
 func _on_hit_received(dmg: float, knockback: Vector3, _source_position: Vector3) -> void:
 	if is_dashing or invuln_timer > 0.0 or shield_timer > 0.0:
 		return
+	if kit != null:
+		kit.on_hit()
+		if kit.damage_scale() < 1.0 and health_component != null and not health_component.is_dead:
+			health_component.heal(dmg * (1.0 - kit.damage_scale())) # Guard absorbs part of the blow.
+			dmg *= kit.damage_scale()
 	_knockback_velocity = knockback * 1.1
 	_flash_timer = 0.10
 	damaged_at.emit(global_position + Vector3(0.0, 1.1, 0.0), dmg)

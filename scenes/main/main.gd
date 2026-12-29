@@ -20,6 +20,7 @@ var playzone: PlayzoneManager
 var gfx_settings: GraphicsSettings
 var inventory: InventorySystem
 var combat_feel: CombatFeel
+var covenant: DivineCovenant
 
 var _lobby_orbit_angle: float = 0.0
 var _dust_timer: float = 0.0
@@ -60,6 +61,13 @@ func _ready() -> void:
 	combat_feel.camera_rig = camera_rig
 	combat_feel.audio = audio
 	add_child(combat_feel)
+
+	covenant = DivineCovenant.new()
+	covenant.name = "DivineCovenant"
+	add_child(covenant)
+	covenant.squad_changed.connect(func(alive: int, names: Array) -> void: hud.update_covenant_squad(alive, 4, names))
+	covenant.energy_changed.connect(func(cur: float, mx: float) -> void: hud.update_divine_energy(cur, mx))
+	covenant.message.connect(func(text: String, col: Color) -> void: hud.show_toast(text, col, 1.6))
 
 	_wire_signals()
 	_apply_preview(current_champion_id, current_arena_id)
@@ -212,6 +220,7 @@ func enter_arena(champion_id: String, arena_id: String, play_intro: bool = false
 	hud.update_covenant_squad(4, 4, ["CAPTAIN", "ALLY II", "ALLY III", "ALLY IV"])
 	if inventory != null:
 		hud.update_inventory_hud(inventory.get_summary())
+	_start_god_module()
 	if fighter.health_component != null:
 		hud.update_player_hp(fighter.health_component.current_health, fighter.health_component.max_health)
 	hud.update_mobs_remaining(arena_manager.get_living_mob_count(), arena_manager.active_mobs.size())
@@ -275,11 +284,13 @@ func reset_match() -> void:
 	hud.reset_controls()
 	if inventory != null:
 		hud.update_inventory_hud(inventory.get_summary())
+	_start_god_module()
 	if fighter.health_component != null:
 		hud.update_player_hp(fighter.health_component.current_health, fighter.health_component.max_health)
 
 
 func return_to_lobby() -> void:
+	covenant.stop()
 	combat_feel.reset()
 	if ritual_active and ritual != null:
 		ritual.skip()
@@ -402,6 +413,9 @@ func _wire_signals() -> void:
 				audio.play_sfx(&"seal_collect", -2.0)
 			if vfx != null:
 				vfx.spawn_seal_burst(fighter.global_position + Vector3(0.0, 1.2, 0.0))
+			if fighter.kit != null:
+				fighter.kit.set_pistols(false, false)
+				fighter.kit.animator.play("victory", 3.0)
 			var is_native: bool = bool(current_matchup.get("is_native", false))
 			var aname: String = arena_manager.current_arena_data.get("name", "Arena") as String
 			hud.show_victory(is_native, aname)
@@ -432,6 +446,9 @@ func _wire_signals() -> void:
 	fighter.hit_landed_on.connect(
 		func(pos: Vector3, dmg: float) -> void:
 			combat_feel.enemy_hit(pos, dmg)
+			if covenant.active:
+				covenant.on_captain_hit_landed()
+			_on_god_weapon_changed(false)
 	)
 	fighter.dashed.connect(
 		func() -> void:
@@ -445,7 +462,10 @@ func _wire_signals() -> void:
 			if audio != null:
 				match fighter.champion_id:
 					"aurelius":
-						audio.play_sfx(&"swing_sword", -4.0, randf_range(0.92, 1.04))
+						if atk_type == "ranged_rifle":
+							audio.play_sfx(&"sapphire_shot", -5.0, randf_range(0.95, 1.08))
+						else:
+							audio.play_sfx(&"swing_sword", -4.0, randf_range(0.92, 1.04))
 					"vesper":
 						audio.play_sfx(&"swing_scythe", -4.0, randf_range(0.94, 1.06))
 					_:
@@ -465,6 +485,8 @@ func _wire_signals() -> void:
 	fighter.hurtbox.hit_received.connect(
 		func(dmg: float, _knockback: Vector3, source: Vector3) -> void:
 			combat_feel.player_hit(dmg, source)
+			if covenant.active:
+				covenant.captain_engaged()
 	)
 	fighter.defeated.connect(
 		func() -> void:
@@ -482,6 +504,7 @@ func _wire_signals() -> void:
 	)
 	fighter.ability_requested.connect(
 		func(slot: String) -> void:
+			_god_ability_pose(slot)
 			if in_match and ability_executor != null:
 				ability_executor.trigger_ability(slot)
 	)
@@ -564,10 +587,20 @@ func _wire_signals() -> void:
 	hud.attack_requested.connect(func() -> void: if in_match: fighter.trigger_attack())
 	hud.dash_requested.connect(func() -> void: if in_match: fighter.trigger_dash())
 	hud.jump_requested.connect(func() -> void: if in_match: fighter.trigger_jump())
-	hud.ability_requested.connect(func(slot: String) -> void: if in_match and ability_executor != null: ability_executor.trigger_ability(slot))
+	hud.ability_requested.connect(
+		func(slot: String) -> void:
+			if in_match and ability_executor != null:
+				_god_ability_pose(slot)
+				ability_executor.trigger_ability(slot)
+	)
 	hud.interact_requested.connect(_try_interact_nearest_chest)
 	hud.swap_weapon_requested.connect(
 		func() -> void:
+			if in_match and fighter.kit != null:
+				fighter.kit.toggle_weapon()
+				if audio != null:
+					audio.play_sfx(&"ui_click", -5.0)
+				return
 			if in_match and inventory != null:
 				var w: Dictionary = inventory.cycle_weapon()
 				if not w.is_empty() and hud != null:
@@ -634,6 +667,12 @@ func _on_defence_requested() -> void:
 	## MODULE 01 PASS 1 — Defence Ward / Parry maps onto the existing Fighter parry stance.
 	if not in_match or fighter == null or _ward_cd > 0.0:
 		return
+	if fighter.kit != null:
+		_ward_cd = GodBalance.DEFENCE_COOLDOWN
+		fighter.kit.defend()
+		if audio != null:
+			audio.play_sfx(&"ability_parry", -8.0)
+		return
 	_ward_cd = 0.9
 	fighter.apply_counterstance(0.65)
 	if vfx != null:
@@ -645,6 +684,13 @@ func _on_defence_requested() -> void:
 func _on_support_requested() -> void:
 	## MODULE 01 PASS 1 — Support / Divine Pulse placeholder heal+shield (full Covenant pulse in Pass 2).
 	if not in_match or fighter == null or _divine_pulse_cd > 0.0:
+		return
+	if covenant.active:
+		if covenant.pulse():
+			_divine_pulse_cd = 2.0
+			fighter.kit.animator.play("support", 0.8)
+			if audio != null:
+				audio.play_sfx(&"ability_pulse", -4.0, 1.2)
 		return
 	_divine_pulse_cd = 6.0
 	fighter.apply_shield(2.0)
@@ -664,6 +710,18 @@ func _on_covenant_quick_share(kind: String) -> void:
 	## MODULE 01 PASS 1 — One-thumb Covenant Quick-Share (HP / XP / Resources) UI + intent hook.
 	if hud == null:
 		return
+	if covenant.active:
+		var sent: bool = false
+		match kind:
+			"hp":
+				sent = covenant.share_hp()
+			"xp":
+				sent = covenant.share_xp()
+			"resources":
+				sent = covenant.send_resources()
+		if sent:
+			fighter.kit.animator.play("support", 0.7)
+		return
 	var title: String = kind.to_upper()
 	var col: Color = Color(0.98, 0.82, 0.45)
 	if kind == "xp":
@@ -673,3 +731,45 @@ func _on_covenant_quick_share(kind: String) -> void:
 	hud.show_toast("COVENANT QUICK-SHARE: %s  •  LINKS IN PASS 2" % title, col, 1.5)
 	if audio != null:
 		audio.play_sfx(&"ui_click", -7.0)
+
+
+## MODULE 01 PASS 2: Covenant squad and GOD weapon HUD for the GOD Champion only.
+func _start_god_module() -> void:
+	covenant.stop()
+	_tag_hostiles()
+	if fighter.kit == null:
+		hud.update_covenant_squad(1, 4, ["YOU", "—", "—", "—"])
+		return
+	hud.set_weapon_mode(false, fighter.kit.ammo, false)
+	if not fighter.kit.weapon_mode_changed.is_connected(_on_god_weapon_changed):
+		fighter.kit.weapon_mode_changed.connect(_on_god_weapon_changed)
+		fighter.kit.reload_started.connect(func() -> void: _on_god_weapon_changed(true))
+	if current_arena_id in GodBalance.COVENANT_ARENAS:
+		covenant.start(fighter)
+	else:
+		hud.update_covenant_squad(1, 4, ["CAPTAIN", "—", "—", "—"])
+
+
+func _tag_hostiles() -> void:
+	for mob: SentinelEnemy in arena_manager.active_mobs:
+		if is_instance_valid(mob):
+			mob.add_to_group("god_hostile")
+			if not mob.defeated.is_connected(covenant.on_kill):
+				mob.defeated.connect(covenant.on_kill.bind(mob.is_boss))
+	for rival: RivalChampion in arena_manager.active_rivals:
+		if is_instance_valid(rival):
+			rival.add_to_group("god_hostile")
+
+
+func _on_god_weapon_changed(_pistols: bool) -> void:
+	if fighter.kit != null:
+		hud.set_weapon_mode(fighter.kit.pistols, fighter.kit.ammo, fighter.kit.reload_timer > 0.0)
+
+
+func _god_ability_pose(slot: String) -> void:
+	if not in_match or fighter.kit == null or ability_executor.get_cooldown_remaining(slot) > 0.0:
+		return
+	fighter.kit.set_pistols(false, false)
+	fighter.kit.animator.play("guard" if slot == "s2" else "skyward", 0.9)
+	if slot == "s2" and covenant.active:
+		covenant.shield_allies(3.0)

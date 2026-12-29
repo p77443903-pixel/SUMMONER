@@ -29,6 +29,7 @@ const SFX_PATHS: Dictionary = {
 	&"zone_warning": "res://assets/audio/zone_warning.wav",
 	&"low_hp": "res://assets/audio/low_hp.wav",
 	&"footstep": "res://assets/audio/footstep.wav",
+	&"sapphire_shot": "res://assets/audio/sapphire_shot.wav",
 	&"impact_sword": "res://assets/audio/impact_sword.wav",
 	&"impact_scythe": "res://assets/audio/impact_scythe.wav",
 	&"swing_sword": "res://assets/audio/swing_sword.wav",

@@ -5,6 +5,8 @@ extends RefCounted
 
 
 static func build(parent: Node3D, champ: Dictionary) -> Dictionary:
+	if champ["id"] == "aurelius":
+		return GodVisualBuilder.build(parent, champ) # Module 01 GOD rig.
 	for child: Node in parent.get_children():
 		child.queue_free()
 

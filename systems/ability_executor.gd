@@ -352,7 +352,7 @@ func _aurelius_s2_bulwark() -> void:
 	sm.radial_segments = 16
 	sm.rings = 10
 	dome.mesh = sm
-	dome.material_override = _unshaded_mat(Color(1.0, 0.86, 0.26), 0.30)
+	dome.material_override = CombatFX.shader_material("res://assets/shaders/aegis.gdshader", {})
 	dome.position = Vector3(0.0, 1.05, 0.0)
 	fighter.add_child(dome)
 	_attached_shield = dome

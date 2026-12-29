@@ -42,6 +42,7 @@ func apply_preset(preset: Preset, sun: DirectionalLight3D, env: Environment, cam
 				sun.shadow_enabled = false
 			if env != null:
 				env.fog_enabled = false
+				env.glow_enabled = false
 			if camera != null:
 				camera.far = 250.0
 			if viewport != null:
@@ -52,6 +53,7 @@ func apply_preset(preset: Preset, sun: DirectionalLight3D, env: Environment, cam
 				sun.directional_shadow_max_distance = 96.0
 			if env != null:
 				env.fog_enabled = true
+				env.glow_enabled = true
 			if camera != null:
 				camera.far = 380.0
 			if viewport != null:
@@ -62,6 +64,7 @@ func apply_preset(preset: Preset, sun: DirectionalLight3D, env: Environment, cam
 				sun.directional_shadow_max_distance = 148.0
 			if env != null:
 				env.fog_enabled = true
+				env.glow_enabled = true
 			if camera != null:
 				camera.far = 540.0
 			if viewport != null:

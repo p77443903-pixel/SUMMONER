@@ -90,6 +90,16 @@ func load_arena(arena_id: String, target: Node3D, spawn_mobs: bool = true) -> vo
 	arena_loaded.emit(arena_id, current_arena_data)
 
 
+## Holds mobs and traps still while the Summoning Ritual plays.
+func set_combat_frozen(frozen: bool) -> void:
+	var mode: ProcessMode = Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_INHERIT
+	if _mobs_root != null:
+		_mobs_root.process_mode = mode
+	for trap: ArenaTrap in active_traps:
+		if is_instance_valid(trap):
+			trap.process_mode = mode
+
+
 func reset_mobs(target: Node3D) -> void:
 	_victory_emitted = false
 	_boss_reward_spawned = false
@@ -191,6 +201,32 @@ func _wire_world_entities(target: Node3D) -> void:
 			active_wildlife.append(w)
 
 
+## Per-realm grade: [exposure, glow intensity, glow bloom, sky share of ambient fill].
+const REALM_GRADE: Dictionary = {
+	"heaven_kingdom": [0.68, 0.35, 0.01, 0.45],
+	"dark_haunted_world": [1.15, 0.85, 0.08, 0.30],
+	"shadow_guild": [1.15, 0.80, 0.07, 0.30],
+	"military_forest": [0.95, 0.40, 0.02, 0.50],
+	"ancient_temple": [0.82, 0.55, 0.04, 0.45],
+}
+
+
+func _apply_grade(env: Environment) -> void:
+	var grade: Array = REALM_GRADE.get(current_arena_id, [1.0, 0.5, 0.03, 0.4])
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = float(grade[0])
+	env.tonemap_white = 2.2
+	env.glow_intensity = float(grade[1])
+	env.glow_bloom = float(grade[2])
+	env.glow_strength = 0.9
+	env.glow_hdr_threshold = 1.15
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_sky_affect = 0.25
+	# Hemisphere fill: blend the procedural sky with the realm's ambient colour.
+	env.ambient_light_sky_contribution = float(grade[3])
+
+
 func _apply_atmosphere(d: Dictionary) -> void:
 	if world_environment != null and world_environment.environment != null:
 		var env: Environment = world_environment.environment
@@ -200,9 +236,10 @@ func _apply_atmosphere(d: Dictionary) -> void:
 			sky.sky_horizon_color = d["sky_horizon"] as Color
 			sky.ground_bottom_color = d["ground_color"] as Color
 			sky.ground_horizon_color = d["sky_horizon"] as Color
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		_apply_grade(env)
 		env.ambient_light_color = d["ambient_color"] as Color
-		env.ambient_light_energy = float(d["ambient_energy"])
+		env.ambient_light_energy = float(d["ambient_energy"]) * 1.6
 		env.fog_enabled = true
 		env.fog_light_color = d["fog_color"] as Color
 		env.fog_density = float(d["fog_density"])
@@ -212,6 +249,9 @@ func _apply_atmosphere(d: Dictionary) -> void:
 		_base_sun_energy = float(d["sun_energy"])
 		sun_light.light_energy = _base_sun_energy
 		sun_light.rotation_degrees = Vector3(float(d.get("sun_rot_x", -30.0)), float(d.get("sun_rot_y", -32.0)), 0.0)
+		sun_light.shadow_bias = 0.06
+		sun_light.shadow_normal_bias = 1.6
+		sun_light.shadow_opacity = 0.82
 
 
 func _clear_mobs() -> void:

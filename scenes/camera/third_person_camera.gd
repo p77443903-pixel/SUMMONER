@@ -13,7 +13,8 @@ extends Node3D
 @export var spring_length: float = 6.2
 @export var collision_pull_margin: float = 0.38
 @export var min_camera_distance: float = 1.15
-@export var collision_mask: int = 1
+## World (layer 1) + CameraBlocker (layer 9: boss bodies and tall decorations).
+@export var collision_mask: int = 1 | CameraBlockers.LAYER
 
 @export var pitch_pivot: Node3D
 @export var spring_arm: SpringArm3D
@@ -23,6 +24,7 @@ var yaw: float = 0.0
 var pitch: float = deg_to_rad(-18.0)
 var current_distance: float = 6.2
 var reduced_motion: bool = false
+var cinematic: bool = false
 
 var _right_mouse_dragging: bool = false
 var _look_touch_index: int = -1
@@ -37,7 +39,9 @@ func _ready() -> void:
 	current_distance = spring_length
 	if spring_arm != null:
 		spring_arm.spring_length = spring_length
-		spring_arm.collision_mask = 0 # Handled cleanly by our explicit raycast solver below.
+		spring_arm.collision_mask = collision_mask
+		if target is CollisionObject3D:
+			spring_arm.add_excluded_object((target as CollisionObject3D).get_rid())
 	_apply_rotation()
 	if target != null:
 		global_position = target.global_position + follow_offset
@@ -117,38 +121,75 @@ func _physics_process(delta: float) -> void:
 	_apply_shake(delta)
 
 
+func set_cinematic(enabled: bool) -> void:
+	cinematic = enabled
+	set_physics_process(not enabled)
+	set_process_unhandled_input(not enabled)
+	_look_touch_index = -1
+	_right_mouse_dragging = false
+	if not enabled:
+		reset_camera()
+
+
+func set_cinematic_pose(cine_yaw: float, cine_pitch: float, distance: float) -> void:
+	yaw = cine_yaw
+	pitch = cine_pitch
+	if target != null:
+		global_position = target.global_position + follow_offset
+	_apply_rotation()
+	current_distance = _cast_distance(distance)
+	_place_camera()
+
+
+## Immediate sphere sweep with the SpringArm3D's own shape, for snaps and cinematics.
+func _cast_distance(length: float) -> float:
+	if spring_arm == null or get_world_3d() == null:
+		return length
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return length
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = spring_arm.shape
+	query.transform = Transform3D(Basis.IDENTITY, spring_arm.global_position)
+	query.motion = spring_arm.global_transform.basis * Vector3(0.0, 0.0, length)
+	query.collision_mask = collision_mask
+	if target is CollisionObject3D:
+		query.exclude = [(target as CollisionObject3D).get_rid()]
+	var fraction: float = space.cast_motion(query)[0]
+	if fraction >= 1.0:
+		return length
+	return clampf(length * fraction - collision_pull_margin, min_camera_distance, length)
+
+
 func _resolve_camera_collision(delta: float, instant: bool) -> void:
 	if spring_arm == null or camera == null:
 		return
-	var origin: Vector3 = global_position
-	var back_dir: Vector3 = (spring_arm.global_transform.basis * Vector3.BACK).normalized()
-	var desired_cam_pos: Vector3 = origin + back_dir * spring_length
-
-	var target_dist: float = spring_length
-	var space := get_world_3d().direct_space_state if get_world_3d() != null else null
-	if space != null:
-		var query := PhysicsRayQueryParameters3D.create(origin, desired_cam_pos, collision_mask)
-		query.collide_with_areas = false
-		query.collide_with_bodies = true
-		var excludes: Array[RID] = []
-		if target is CollisionObject3D:
-			excludes.append((target as CollisionObject3D).get_rid())
-		query.exclude = excludes
-		var hit: Dictionary = space.intersect_ray(query)
-		if not hit.is_empty():
-			var hit_pos: Vector3 = hit["position"] as Vector3
-			var hit_dist: float = origin.distance_to(hit_pos)
-			target_dist = clampf(hit_dist - collision_pull_margin, min_camera_distance, spring_length)
+	spring_arm.spring_length = spring_length
+	var target_dist: float
+	if instant:
+		target_dist = _cast_distance(spring_length)
+	else:
+		var hit: float = spring_arm.get_hit_length()
+		target_dist = spring_length
+		if hit < spring_length - 0.01:
+			target_dist = clampf(hit - collision_pull_margin, min_camera_distance, spring_length)
 
 	if instant or target_dist < current_distance:
-		# Snap forward immediately when obstructed so props never clip the view.
+		# Pull forward at once when obstructed so geometry never clips the view.
 		current_distance = target_dist
 	else:
-		# Smoothly ease back out once line-of-sight clears.
-		current_distance = lerpf(current_distance, target_dist, clampf(delta * 10.0, 0.0, 1.0))
+		# Ease back out once line-of-sight clears.
+		current_distance = lerpf(current_distance, target_dist, clampf(delta * 6.0, 0.0, 1.0))
 
-	spring_arm.spring_length = current_distance
-	camera.position = Vector3.ZERO
+	_place_camera()
+
+
+## When squeezed close (Boss or wall behind), rise and look down over the Champion's head.
+func _place_camera() -> void:
+	var squeeze: float = clampf((3.2 - current_distance) / (3.2 - min_camera_distance), 0.0, 1.0)
+	var lift: float = squeeze * 1.0
+	camera.position = Vector3(0.0, lift, current_distance)
+	camera.rotation.x = -atan2(lift * 0.85, current_distance + 1.0)
 
 
 func _apply_shake(delta: float) -> void:

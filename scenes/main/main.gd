@@ -17,6 +17,8 @@ var ability_executor: AbilityExecutor
 var playzone: PlayzoneManager
 var gfx_settings: GraphicsSettings
 var inventory: InventorySystem
+var ritual: SummoningRitual
+var summoning: bool = false
 
 var _lobby_orbit_angle: float = 0.0
 var _dust_timer: float = 0.0
@@ -46,6 +48,12 @@ func _ready() -> void:
 	inventory.name = "InventorySystem"
 	add_child(inventory)
 
+	ritual = SummoningRitual.new()
+	ritual.name = "SummoningRitual"
+	add_child(ritual)
+	ritual.finished.connect(_end_summoning)
+	audio.process_mode = Node.PROCESS_MODE_ALWAYS
+
 	_apply_current_gfx()
 
 	_wire_signals()
@@ -62,7 +70,7 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not in_match or fighter == null:
+	if not in_match or summoning or fighter == null:
 		return
 
 	if camera_rig != null:
@@ -125,7 +133,14 @@ func _physics_process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if summoning:
+		if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"ui_accept"):
+			ritual.skip()
+		return
 	if not in_match:
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		hud.toggle_pause()
 		return
 	if event.is_action_pressed(&"reset_arena"):
 		reset_match()
@@ -145,7 +160,46 @@ func _try_interact_nearest_chest() -> void:
 		chest.open_chest(fighter)
 
 
+## Lobby "ENTER ARENA": set the match up, then play the Summoning Ritual before combat.
+func start_summoning(champion_id: String, arena_id: String) -> void:
+	if summoning:
+		return
+	enter_arena(champion_id, arena_id)
+	summoning = true
+	_set_combat_frozen(true)
+	hud.visible = false
+	var champ: Dictionary = ChampionRegistry.get_champion(champion_id)
+	ritual.play(fighter, camera_rig, champ["accent_color"] as Color, champ["name"] as String, arena_manager.world_environment.environment)
+
+
+func _end_summoning() -> void:
+	summoning = false
+	_set_combat_frozen(false)
+	hud.reset_controls()
+	hud.visible = true
+	hud.fade_in()
+
+
+func _cancel_summoning() -> void:
+	if not summoning:
+		return
+	ritual.cancel()
+	summoning = false
+	_set_combat_frozen(false)
+
+
+func _set_combat_frozen(frozen: bool) -> void:
+	var mode: ProcessMode = Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_INHERIT
+	fighter.velocity = Vector3.ZERO
+	fighter.set_virtual_move(Vector2.ZERO)
+	fighter.process_mode = mode
+	playzone.process_mode = mode
+	ability_executor.process_mode = mode
+	arena_manager.set_combat_frozen(frozen)
+
+
 func enter_arena(champion_id: String, arena_id: String) -> void:
+	_cancel_summoning()
 	current_champion_id = champion_id
 	current_arena_id = arena_id
 	current_matchup = ChampionRegistry.get_matchup_info(champion_id, arena_id)
@@ -218,6 +272,8 @@ func reset_match() -> void:
 
 
 func return_to_lobby() -> void:
+	_cancel_summoning()
+	hud.close_pause()
 	if ability_executor != null:
 		ability_executor.clear_all()
 	if playzone != null:
@@ -287,7 +343,7 @@ func _wire_signals() -> void:
 			if not in_match:
 				_apply_preview(cid, aid)
 	)
-	lobby.enter_arena_requested.connect(enter_arena)
+	lobby.enter_arena_requested.connect(start_summoning)
 
 	arena_manager.all_mobs_defeated.connect(
 		func() -> void:

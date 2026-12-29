@@ -18,6 +18,12 @@ static func build(parent: Node3D, champ: Dictionary) -> Dictionary:
 
 	var mats: Array[ShaderMaterial] = [m_prim, m_sec, m_acc, m_skin, m_hair, m_wpn]
 
+	# Stylized rim light in the champion's accent hue keeps the silhouette readable.
+	var rim_col: Color = (champ["accent_color"] as Color).lightened(0.35)
+	for mat: ShaderMaterial in mats:
+		mat.set_shader_parameter("rim_color", rim_col)
+		mat.set_shader_parameter("rim_strength", 0.55)
+
 	var body_root := Node3D.new()
 	body_root.name = "Body"
 	parent.add_child(body_root)

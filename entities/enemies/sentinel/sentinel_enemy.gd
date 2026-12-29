@@ -76,6 +76,7 @@ var _last_anim_name: String = ""
 var _base_core_color: Color = Color(0.95, 0.22, 0.35, 1.0)
 var _toon_materials: Array[ShaderMaterial] = []
 var _core_material: ShaderMaterial = null
+var _camera_body: StaticBody3D = null
 var _contact_shadow: MeshInstance3D = null
 
 var _stun_timer: float = 0.0
@@ -154,6 +155,36 @@ func apply_realm_theme(armor_col: Color, trim_col: Color, core_col: Color, displ
 			mat.set_shader_parameter("rim_color", core_col.lightened(0.35))
 
 
+## Rim-light the silhouette; Bosses also get a camera-only body so the view cannot enter them.
+func _apply_presentation(spec: Dictionary) -> void:
+	var rim: Color = spec.get("core", Color(0.82, 0.92, 1.0)) as Color
+	for mat: ShaderMaterial in _toon_materials:
+		if mat != null:
+			mat.set_shader_parameter("rim_color", rim.lightened(0.25))
+			mat.set_shader_parameter("rim_strength", 1.5 if is_boss else 0.6)
+			mat.set_shader_parameter("camera_fade_distance", 3.6 if is_boss else 0.0)
+	if _camera_body != null:
+		remove_child(_camera_body)
+		_camera_body.queue_free()
+		_camera_body = null
+	if not is_boss:
+		return
+	var s: float = float(EnemyRegistry.get_tier_stats(tier_name).get("scale", 1.6))
+	_camera_body = StaticBody3D.new()
+	var body := _camera_body
+	body.name = "CameraBlocker"
+	body.collision_layer = CameraBlockers.LAYER
+	body.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.75 * s
+	capsule.height = 2.3 * s
+	col.shape = capsule
+	col.position.y = 1.15 * s
+	body.add_child(col)
+	add_child(body)
+
+
 func apply_realm_archetype(spec: Dictionary) -> void:
 	mob_display_name = spec.get("name", "SENTINEL") as String
 	tier_name = spec.get("tier", "NORMAL") as String
@@ -189,6 +220,7 @@ func apply_realm_archetype(spec: Dictionary) -> void:
 	set_meta("enemy_tier", tier_name)
 	set_meta("enemy_archetype", archetype_id)
 	set_meta("is_boss", is_boss)
+	_apply_presentation(spec)
 
 
 func set_target(new_target: Node3D) -> void:
@@ -311,6 +343,8 @@ func reset_enemy(spawn_position: Vector3) -> void:
 
 	_update_flash_shader(0.0)
 	_set_core_glow(_base_core_color, 1.6)
+	if _camera_body != null:
+		_camera_body.collision_layer = CameraBlockers.LAYER
 	_set_state(AIState.IDLE)
 
 
@@ -612,6 +646,8 @@ func _on_hit_received(dmg: float, knockback: Vector3, _source_position: Vector3)
 
 
 func _on_died() -> void:
+	if _camera_body != null:
+		_camera_body.collision_layer = 0
 	_set_state(AIState.DEAD)
 	if body_collision != null:
 		body_collision.set_deferred("disabled", true)

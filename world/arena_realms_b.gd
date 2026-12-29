@@ -9,8 +9,8 @@ extends RefCounted
 # 04. MILITARY FOREST — THE ABANDONED COMMAND BASE (400m x 400m)
 # =========================================================================
 
-static func build_military_forest(root: Node3D, _radius: float, m_tan: ShaderMaterial, m_amber: ShaderMaterial) -> void:
-	var m_concrete := ArenaBuilder.toon(Color(0.46, 0.47, 0.44), Color(0.26, 0.28, 0.30), Color.BLACK, 0.0, 0.10)
+static func build_military_forest(root: Node3D, _radius: float, m_tan: Material, m_amber: Material) -> void:
+	var m_concrete := ArenaMaterials.stone(Color(0.46, 0.47, 0.44).lightened(0.1), 5.0)
 	var m_crate_olive := ArenaBuilder.toon(Color(0.30, 0.38, 0.24), Color(0.17, 0.22, 0.14), Color.BLACK, 0.0, 0.10)
 	var m_sand := ArenaBuilder.toon(Color(0.62, 0.55, 0.40), Color(0.36, 0.32, 0.24), Color.BLACK, 0.0, 0.08)
 	var m_metal := ArenaBuilder.toon(Color(0.30, 0.33, 0.36), Color(0.16, 0.18, 0.22), Color.BLACK, 0.0, 0.18)
@@ -192,9 +192,9 @@ static func build_military_forest(root: Node3D, _radius: float, m_tan: ShaderMat
 # 05. ANCIENT TEMPLE — THE JADE DRAGON SHRINE (400m x 400m, Original Motif)
 # =========================================================================
 
-static func build_ancient_temple(root: Node3D, _radius: float, m_stone: ShaderMaterial, m_jade: ShaderMaterial, m_jade_glow: ShaderMaterial) -> void:
+static func build_ancient_temple(root: Node3D, _radius: float, m_stone: Material, m_jade: Material, m_jade_glow: Material) -> void:
 	var m_roof := ArenaBuilder.toon(Color(0.22, 0.24, 0.28), Color(0.12, 0.12, 0.18), Color.BLACK, 0.0, 0.18)
-	var m_dark := ArenaBuilder.toon(Color(0.14, 0.16, 0.18), Color(0.08, 0.09, 0.12), Color.BLACK, 0.0, 0.20)
+	var m_dark := ArenaMaterials.stone(Color(0.14, 0.16, 0.18).lightened(0.1), 5.0)
 	var m_road := ArenaBuilder.toon(Color(0.42, 0.38, 0.32), Color(0.24, 0.22, 0.20), Color.BLACK, 0.0, 0.08)
 	var m_gold := ArenaBuilder.toon(Color(0.96, 0.76, 0.24), Color(0.60, 0.44, 0.12), Color(1.0, 0.74, 0.22), 0.22, 0.24)
 	var m_peak := ArenaBuilder.toon(Color(0.20, 0.15, 0.26), Color(0.12, 0.08, 0.20), Color.BLACK, 0.0, 0.04)

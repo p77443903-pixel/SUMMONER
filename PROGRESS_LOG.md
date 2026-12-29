@@ -144,3 +144,10 @@
   - Visual comparison renders (`v09_heaven`, `v09_military`, `v09_temple`, `v09_jump_shadow_hit`) verified Bosses now start **`IDLE`** behind solid cover (instead of psychic `CHASING`), transition to **`SEARCHING`** when LOS breaks, `MTN: FULL` aligns cleanly on the top-right bar, and gold/crystal specular highlights pop against matte marble.
   - Caught & fixed 2 real issues during verification: (1) missing `MTN` / `HitVignette` lines from a parallel edit race on `battle_hud.gd`, and (2) missing dash-cancel edit from a parallel edit race on `fighter.gd` — both verified fixed in final renders & `20/20` green test run.
 - **Untested Conditions**: Physical Android GPU/frame-time profiling (16.7ms budget for 60 FPS) and live multi-touch play feel on a handset remain unverified in this headless VM.
+
+## Phase 1: Presentation, Summoning Ritual, Atmosphere & Camera
+- Lobby `ENTER ARENA` now plays a 3.5 s skippable Summoning Ritual (`systems/summoning_ritual.gd`); `enter_arena()` stays instant for tests.
+- ACES, glow and per-realm grade; NoiseTexture2D PBR stone (`world/arena_materials.gd`); floor runes; rim light.
+- Lobby 3D Champion preview; combat HUD utilities moved into a gear/pause menu.
+- Camera: SpringArm3D sphere probe, physics layer 9 `CameraBlocker`, near-camera dissolve on Bosses.
+- Not verified on a physical Android device (rendered only with desktop GL Compatibility).

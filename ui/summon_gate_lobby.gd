@@ -15,6 +15,7 @@ var _matchup_panel: PanelContainer
 var _matchup_label: Label
 var _enter_btn: Button
 var _champ_detail_label: Label
+var _preview: ChampionPreview
 
 
 func _ready() -> void:
@@ -24,11 +25,15 @@ func _ready() -> void:
 
 func show_lobby() -> void:
 	visible = true
+	if _preview != null:
+		_preview.set_active(true)
 	_refresh_selection_ui()
 
 
 func hide_lobby() -> void:
 	visible = false
+	if _preview != null:
+		_preview.set_active(false)
 
 
 func select_champion(champ_id: String) -> void:
@@ -61,7 +66,7 @@ func _build_ui() -> void:
 	# Subtle translucent dark anime glass tint so the live 3D arena gleams behind!
 	var backdrop := ColorRect.new()
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.04, 0.05, 0.12, 0.58)
+	backdrop.color = Color(0.03, 0.04, 0.10, 0.74)
 	_root.add_child(backdrop)
 
 	var margin := MarginContainer.new()
@@ -72,9 +77,22 @@ func _build_ui() -> void:
 	margin.add_theme_constant_override("margin_bottom", 16)
 	_root.add_child(margin)
 
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 16)
+	margin.add_child(columns)
+
+	# Left column: live 3D Champion on the summoning pedestal.
+	var preview_card := PanelContainer.new()
+	preview_card.custom_minimum_size = Vector2(330, 0)
+	preview_card.add_theme_stylebox_override("panel", _style_box(Color(0.05, 0.06, 0.15, 0.86), Color(0.90, 0.74, 0.36, 0.7), 2, 18))
+	columns.add_child(preview_card)
+	_preview = ChampionPreview.new()
+	preview_card.add_child(_preview)
+
 	var main_vbox := VBoxContainer.new()
+	main_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main_vbox.add_theme_constant_override("separation", 10)
-	margin.add_child(main_vbox)
+	columns.add_child(main_vbox)
 
 	# Title Header.
 	var title_box := VBoxContainer.new()
@@ -85,7 +103,7 @@ func _build_ui() -> void:
 	var title := Label.new()
 	title.text = "SUMMONER: WORLDS COLLIDE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", Color(1.0, 0.91, 0.62))
 	title_box.add_child(title)
 
@@ -224,6 +242,8 @@ func _refresh_selection_ui() -> void:
 		)
 
 	var cd: Dictionary = ChampionRegistry.get_champion(selected_champion_id)
+	if _preview != null:
+		_preview.show_champion(cd)
 	if _champ_detail_label != null:
 		var ab: Dictionary = cd.get("abilities", {}) as Dictionary
 		var s1_name: String = (ab.get("s1", {}) as Dictionary).get("name", "S1") as String

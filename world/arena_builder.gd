@@ -14,7 +14,7 @@ static func build_arena(root: Node3D, data: Dictionary) -> void:
 	var radius: float = float(data["radius"])
 	var is_circle: bool = (data["shape"] as String) == "circle"
 
-	var m_floor := toon(data["floor_color"] as Color, data["floor_shadow"] as Color, Color.BLACK, 0.0, 0.04, 0.04, 0.34, Color(0.95, 0.95, 1.0))
+	var m_floor := ArenaMaterials.stone((data["floor_color"] as Color).lightened(0.06), 7.0)
 	var m_trim := toon(data["trim_color"] as Color, (data["trim_color"] as Color).darkened(0.38), data["trim_color"] as Color, 0.14, 0.24, 0.72, 0.055, (data["trim_color"] as Color).lightened(0.55))
 	var m_acc := toon(data["accent_color"] as Color, (data["accent_color"] as Color).darkened(0.42), data["accent_color"] as Color, 1.05, 0.36, 0.95, 0.032, Color.WHITE)
 
@@ -72,6 +72,30 @@ static func build_arena(root: Node3D, data: Dictionary) -> void:
 			ArenaRealmsB.build_military_forest(root, radius, m_trim, m_acc)
 		"ancient_temple":
 			ArenaRealmsB.build_ancient_temple(root, radius, m_floor, m_trim, m_acc)
+
+	_add_floor_runes(root, data)
+	CameraBlockers.add_to(root)
+
+
+## Faint emissive realm runes at the spawn ring and around the central landmark.
+static func _add_floor_runes(root: Node3D, data: Dictionary) -> void:
+	var spawn: Vector3 = data.get("player_spawn", Vector3(0.0, 0.35, 38.0)) as Vector3
+	var shader := load("res://assets/shaders/summon_rune.gdshader") as Shader
+	for spec: Array in [[Vector3(spawn.x, 0.11, spawn.z), 7.0, 0.45], [Vector3(0.0, 0.12, 0.0), 48.0, 0.35]]:
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("rune_color", data["accent_color"] as Color)
+		mat.set_shader_parameter("intensity", spec[2])
+		mat.set_shader_parameter("spin", 0.15)
+		var plane := PlaneMesh.new()
+		plane.size = Vector2.ONE * float(spec[1])
+		var mi := MeshInstance3D.new()
+		mi.name = "FloorRune"
+		mi.mesh = plane
+		mi.position = spec[0] as Vector3
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
 
 
 static func build_physical_boundary(root: Node3D, radius: float, is_circle: bool) -> void:

@@ -18,8 +18,17 @@ uniform float specular_strength : hint_range(0.0, 1.5) = 0.16;
 uniform float specular_size : hint_range(0.005, 0.55) = 0.12;
 uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+// Surfaces closer than this to the camera dissolve (screen-door). 0 = off; used on Bosses.
+uniform float camera_fade_distance = 0.0;
 
 void fragment() {
+	if (camera_fade_distance > 0.0) {
+		float keep = smoothstep(camera_fade_distance * 0.7, camera_fade_distance, length(VERTEX));
+		float dither = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		if (keep <= dither) {
+			discard;
+		}
+	}
 	vec3 base_col = mix(albedo_color.rgb, flash_color.rgb, flash_amount);
 	ALBEDO = base_col;
 	ROUGHNESS = 1.0;

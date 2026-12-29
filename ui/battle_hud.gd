@@ -1,6 +1,6 @@
 class_name BattleHUD
 extends CanvasLayer
-## Sprint 1 mobile battle HUD with Champion info, Affinity tag, LOBBY/RESET buttons,
+## Sprint 1 mobile battle HUD with Champion info, Affinity tag, gear/pause menu,
 ## virtual joystick, ATK/DASH/JUMP controls (space left for 3 Sprint 2 skills), and REALM CONQUERED modal.
 
 signal move_input_changed(direction: Vector2)
@@ -56,6 +56,8 @@ var audio_button: Button
 var gfx_button: Button
 var motion_button: Button
 var skill_buttons: Dictionary = {}
+var gear_button: Button
+var pause_overlay: Control
 
 var modal_panel: PanelContainer
 var modal_title_label: Label
@@ -63,6 +65,7 @@ var modal_subtitle_label: Label
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_build_ui()
 	hide_modal()
 	set_enemy_panel_visible(false)
@@ -277,6 +280,7 @@ func hide_modal() -> void:
 
 
 func reset_controls() -> void:
+	close_pause()
 	if joystick != null:
 		joystick.reset_joystick()
 	update_dash_cooldown(0.0, 1.0)
@@ -403,36 +407,21 @@ func _build_ui() -> void:
 	hit_vignette.add_theme_stylebox_override("panel", v_style)
 	root.add_child(hit_vignette)
 
-	# Top-right Utility Buttons: MTN, GFX, SFX, RESET, LOBBY.
-	var tr := HBoxContainer.new()
-	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr.offset_left = -454
-	tr.offset_top = 16
-	tr.offset_right = -18
-	tr.offset_bottom = 54
-	tr.alignment = BoxContainer.ALIGNMENT_END
-	tr.add_theme_constant_override("separation", 8)
-	root.add_child(tr)
-
-	motion_button = _util_btn("MTN: FULL", 86)
-	motion_button.pressed.connect(func() -> void: motion_toggle_requested.emit())
-	tr.add_child(motion_button)
-
-	gfx_button = _util_btn("GFX: MED", 80)
-	gfx_button.pressed.connect(func() -> void: graphics_toggle_requested.emit())
-	tr.add_child(gfx_button)
-
-	audio_button = _util_btn("SFX: ON", 74)
-	audio_button.pressed.connect(func() -> void: audio_toggle_requested.emit())
-	tr.add_child(audio_button)
-
-	var reset_btn := _util_btn("RESET", 74)
-	reset_btn.pressed.connect(func() -> void: reset_requested.emit())
-	tr.add_child(reset_btn)
-
-	var lobby_btn := _util_btn("LOBBY", 78)
-	lobby_btn.pressed.connect(func() -> void: lobby_requested.emit())
-	tr.add_child(lobby_btn)
+	# Top-right gear: the only utility control on the combat HUD.
+	gear_button = Button.new()
+	gear_button.name = "GearButton"
+	gear_button.focus_mode = Control.FOCUS_NONE
+	gear_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	gear_button.offset_left = -74
+	gear_button.offset_top = 16
+	gear_button.offset_right = -18
+	gear_button.offset_bottom = 72
+	gear_button.add_theme_stylebox_override("normal", _round_style(Color(0.07, 0.10, 0.22, 0.78), Color(0.90, 0.74, 0.36, 0.84), 28))
+	gear_button.add_theme_stylebox_override("hover", _round_style(Color(0.18, 0.24, 0.42, 0.95), Color(1.0, 0.90, 0.56), 28))
+	gear_button.add_theme_stylebox_override("pressed", _round_style(Color(0.88, 0.68, 0.28, 0.95), Color.WHITE, 28))
+	gear_button.draw.connect(_draw_gear)
+	gear_button.pressed.connect(toggle_pause)
+	root.add_child(gear_button)
 
 	# Bottom-left TouchJoystick.
 	joystick = TouchJoystick.new()
@@ -635,6 +624,100 @@ func _build_ui() -> void:
 	ret_lobby.custom_minimum_size = Vector2(175, 44)
 	ret_lobby.pressed.connect(func() -> void: lobby_requested.emit())
 	mrow.add_child(ret_lobby)
+
+	_build_pause_menu(root)
+
+
+## Drawn rather than typed so it never depends on the Android font having a gear glyph.
+func _draw_gear() -> void:
+	var c: Vector2 = gear_button.size * 0.5
+	var col := Color(0.98, 0.94, 0.82)
+	for i: int in range(8):
+		var d := Vector2.from_angle(TAU * float(i) / 8.0)
+		gear_button.draw_line(c + d * 9.0, c + d * 16.0, col, 5.0)
+	gear_button.draw_arc(c, 9.0, 0.0, TAU, 32, col, 5.0, true)
+
+
+func _build_pause_menu(root: Control) -> void:
+	pause_overlay = ColorRect.new()
+	pause_overlay.name = "PauseOverlay"
+	(pause_overlay as ColorRect).color = Color(0.02, 0.03, 0.09, 0.72)
+	pause_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_overlay.visible = false
+	root.add_child(pause_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.08, 0.18, 0.96), Color(0.96, 0.78, 0.30), 22))
+	center.add_child(panel)
+
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 10)
+	panel.add_child(list)
+
+	var title := Label.new()
+	title.text = "PAUSED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.34))
+	list.add_child(title)
+
+	var resume := _menu_btn(list, "RESUME")
+	resume.pressed.connect(close_pause)
+	audio_button = _menu_btn(list, "SFX: ON")
+	audio_button.pressed.connect(func() -> void: audio_toggle_requested.emit())
+	gfx_button = _menu_btn(list, "GFX: MED")
+	gfx_button.pressed.connect(func() -> void: graphics_toggle_requested.emit())
+	motion_button = _menu_btn(list, "MTN: FULL")
+	motion_button.pressed.connect(func() -> void: motion_toggle_requested.emit())
+	var restart := _menu_btn(list, "RESTART MATCH")
+	restart.pressed.connect(func() -> void:
+		close_pause()
+		reset_requested.emit()
+	)
+	var leave := _menu_btn(list, "RETURN TO LOBBY")
+	leave.pressed.connect(func() -> void:
+		close_pause()
+		lobby_requested.emit()
+	)
+
+
+func _menu_btn(parent: Control, label_text: String) -> Button:
+	var b := _util_btn(label_text, 260)
+	b.custom_minimum_size = Vector2(260, 46)
+	b.add_theme_font_size_override("font_size", 15)
+	parent.add_child(b)
+	return b
+
+
+func toggle_pause() -> void:
+	if pause_overlay == null:
+		return
+	if pause_overlay.visible:
+		close_pause()
+		return
+	if joystick != null:
+		joystick.reset_joystick()
+	pause_overlay.visible = true
+	get_tree().paused = true
+
+
+func close_pause() -> void:
+	if pause_overlay != null and pause_overlay.visible:
+		pause_overlay.visible = false
+		get_tree().paused = false
+
+
+## Fades the whole HUD in after the Summoning Ritual.
+func fade_in(duration: float = 0.45) -> void:
+	for child: Node in get_children():
+		if child is Control:
+			(child as Control).modulate.a = 0.0
+			create_tween().tween_property(child, "modulate:a", 1.0, duration)
 
 
 func _util_btn(label_text: String, w: float) -> Button:

@@ -10,7 +10,7 @@ extends RefCounted
 # 01. HEAVEN KINGDOM — THE CELESTIAL THRONE (400m x 400m)
 # =========================================================================
 
-static func build_heaven_kingdom(root: Node3D, _radius: float, m_marble: ShaderMaterial, m_gold: ShaderMaterial, m_cyan: ShaderMaterial) -> void:
+static func build_heaven_kingdom(root: Node3D, _radius: float, m_marble: Material, m_gold: Material, m_cyan: Material) -> void:
 	var m_cloud := ArenaBuilder.toon(Color(0.98, 0.96, 0.92), Color(0.84, 0.80, 0.90), Color(1.0, 0.92, 0.72), 0.16, 0.25)
 	var m_sun_disc := ArenaBuilder.unshaded(Color(1.0, 0.95, 0.72), 0.96)
 	var m_gold_emit := ArenaBuilder.toon(Color(1.0, 0.82, 0.26), Color(0.70, 0.50, 0.12), Color(1.0, 0.78, 0.20), 1.3, 0.30)
@@ -175,9 +175,9 @@ static func build_heaven_kingdom(root: Node3D, _radius: float, m_marble: ShaderM
 # 02. DARK HAUNTED WORLD — THE FORGOTTEN BELL TOWER (400m x 400m)
 # =========================================================================
 
-static func build_dark_haunted_world(root: Node3D, _radius: float, m_purple: ShaderMaterial, m_teal: ShaderMaterial) -> void:
-	var m_stone := ArenaBuilder.toon(Color(0.26, 0.27, 0.36), Color(0.12, 0.12, 0.22), Color.BLACK, 0.0, 0.16)
-	var m_dark := ArenaBuilder.toon(Color(0.11, 0.10, 0.18), Color(0.05, 0.05, 0.11), Color.BLACK, 0.0, 0.20)
+static func build_dark_haunted_world(root: Node3D, _radius: float, m_purple: Material, m_teal: Material) -> void:
+	var m_stone := ArenaMaterials.stone(Color(0.26, 0.27, 0.36).lightened(0.1), 5.0)
+	var m_dark := ArenaMaterials.stone(Color(0.11, 0.10, 0.18).lightened(0.1), 5.0)
 	var m_road := ArenaBuilder.toon(Color(0.16, 0.15, 0.22), Color(0.08, 0.08, 0.14), Color.BLACK, 0.0, 0.10)
 	var m_crimson_moon := ArenaBuilder.unshaded(Color(0.96, 0.24, 0.28), 0.96)
 	var m_fog_plane := ArenaBuilder.unshaded(Color(0.32, 0.20, 0.52), 0.18)
@@ -305,8 +305,8 @@ static func build_dark_haunted_world(root: Node3D, _radius: float, m_purple: Sha
 # 03. SHADOW GUILD — THE OBSIDIAN GUILD SANCTUM (400m x 400m)
 # =========================================================================
 
-static func build_shadow_guild(root: Node3D, radius: float, m_slate: ShaderMaterial, m_crimson: ShaderMaterial, m_glow: ShaderMaterial) -> void:
-	var m_dark := ArenaBuilder.toon(Color(0.09, 0.10, 0.16), Color(0.05, 0.05, 0.11), Color.BLACK, 0.0, 0.24)
+static func build_shadow_guild(root: Node3D, radius: float, m_slate: Material, m_crimson: Material, m_glow: Material) -> void:
+	var m_dark := ArenaMaterials.stone(Color(0.09, 0.10, 0.16).lightened(0.1), 5.0)
 	var m_wood := ArenaBuilder.toon(Color(0.26, 0.17, 0.14), Color(0.14, 0.08, 0.07), Color.BLACK, 0.0, 0.12)
 	var m_road := ArenaBuilder.toon(Color(0.22, 0.20, 0.24), Color(0.12, 0.10, 0.14), Color.BLACK, 0.0, 0.08)
 	var m_bamboo := ArenaBuilder.toon(Color(0.18, 0.46, 0.24), Color(0.08, 0.22, 0.12), Color.BLACK, 0.0, 0.14)

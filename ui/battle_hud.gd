@@ -198,7 +198,7 @@ func update_inventory_hud(summary: Dictionary) -> void:
 		inv_weapon_label.add_theme_color_override("font_color", rcol)
 	if swap_button != null:
 		var wc: int = int(summary.get("weapon_count", 1))
-		swap_button.text = "SWAP (%d)\nSWORD <> PISTOL" % wc
+		swap_button.text = "SWAP (%d)\nSWORD\nPISTOL" % wc
 		swap_button.disabled = wc <= 1
 	if medkit_button != null:
 		var mc: int = int(summary.get("medkits", 0))
@@ -627,7 +627,7 @@ func _build_combat_arc(root: Control) -> void:
 
 	swap_button = Button.new()
 	swap_button.name = "WeaponSwapButton"
-	swap_button.text = "SWAP\nSWORD <> PISTOL"
+	swap_button.text = "SWAP\nSWORD\nPISTOL"
 	swap_button.position = Vector2(160, 252)
 	swap_button.size = Vector2(94, 64)
 	swap_button.focus_mode = Control.FOCUS_NONE

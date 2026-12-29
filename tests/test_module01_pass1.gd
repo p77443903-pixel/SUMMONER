@@ -71,7 +71,7 @@ func _run_all() -> void:
 	_assert(env.background_mode == Environment.BG_SKY, "Sky background enabled")
 	_assert(env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY and env.ambient_light_sky_contribution >= 0.99, "IBL ambient sourced from procedural sky")
 	_assert(env.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "IBL reflections sourced from procedural sky")
-	_assert(env.tonemap_mode == Environment.TONE_MAPPER_ACES and _approx(env.tonemap_exposure, 1.15, 0.001), "ACES Filmic tonemapping at exposure 1.15")
+	_assert(env.tonemap_mode == Environment.TONE_MAPPER_ACES and _approx(env.tonemap_exposure, float(ArenaRegistry.get_arena("heaven_kingdom").get("exposure", 1.15)), 0.001), "ACES Filmic tonemapping at the realm exposure (default 1.15)")
 	_assert(env.glow_enabled and _approx(env.glow_hdr_threshold, 0.85, 0.001) and _approx(env.glow_intensity, 0.45, 0.001), "Selective bloom threshold 0.85 / strength 0.45")
 	_assert(env.fog_enabled, "Biome fog enabled")
 	_assert(env_node.environment.sky != null and env_node.environment.sky.sky_material is ShaderMaterial, "Procedural gradient sky shader attached")
@@ -211,6 +211,13 @@ func _run_all() -> void:
 
 	# Wired to existing systems (placeholder hooks).
 	var weapon_label_before: String = hud.inv_weapon_label.text
+	var arc: Array[Control] = [hud.attack_button, hud.swap_button, hud.dash_button, hud.jump_button, hud.defence_button, hud.support_button]
+	var overlaps: int = 0
+	for i: int in range(arc.size()):
+		for j: int in range(i + 1, arc.size()):
+			if arc[i].get_global_rect().intersects(arc[j].get_global_rect()):
+				overlaps += 1
+	_assert(overlaps == 0, "Combat arc buttons do not overlap (%d overlapping pairs)" % overlaps)
 	hud.swap_button.pressed.emit()
 	await _frames(1)
 	_assert(hud.inv_weapon_label.text != weapon_label_before or int(inventory.get_summary().get("weapon_count", 1)) <= 1, "Weapon Swap button cycles Sword <-> Dual Pistols via existing inventory")

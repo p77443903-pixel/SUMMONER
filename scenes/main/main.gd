@@ -186,14 +186,12 @@ func enter_arena(champion_id: String, arena_id: String, play_intro: bool = false
 
 	fighter.reset_fighter(arena_manager.get_player_spawn())
 	if fighter.visual_root != null:
-		fighter.visual_root.rotation.y = PI # Face -Z toward realm mobs!
+		fighter.visual_root.rotation.y = _arena_spawn_yaw() # Legacy arenas: PI (face -Z toward realm mobs)
 	if inventory != null:
 		inventory.reset_for_champion(champ_data)
 	if ability_executor != null:
 		ability_executor.configure_for_champion(champion_id)
-	if playzone != null:
-		var arena_r: float = float(arena_manager.current_arena_data.get("radius", 200.0))
-		playzone.start_zone(fighter, maxf(24.0, arena_r - 10.0))
+	_start_playzone_if_enabled()
 	if camera_rig != null:
 		camera_rig.target = fighter
 		camera_rig.reset_camera()
@@ -257,14 +255,12 @@ func reset_match() -> void:
 	fighter.configure_champion(current_champion_id, dmg_mult)
 	fighter.reset_fighter(arena_manager.get_player_spawn())
 	if fighter.visual_root != null:
-		fighter.visual_root.rotation.y = PI
+		fighter.visual_root.rotation.y = _arena_spawn_yaw()
 	if inventory != null:
 		inventory.reset_for_champion(champ_data)
 	arena_manager.reset_mobs(fighter)
 	arena_manager.reset_rivals(fighter)
-	if playzone != null:
-		var arena_r: float = float(arena_manager.current_arena_data.get("radius", 200.0))
-		playzone.start_zone(fighter, maxf(24.0, arena_r - 10.0))
+	_start_playzone_if_enabled()
 	if camera_rig != null:
 		camera_rig.reset_camera()
 	hud.reset_controls()
@@ -310,6 +306,24 @@ func _enter_lobby_mode() -> void:
 	_lobby_orbit_angle = 0.25
 
 
+func _arena_spawn_yaw() -> float:
+	## Legacy arenas default to PI (face -Z toward realm mobs); Gold Arena supplies its own yaw.
+	if arena_manager == null:
+		return PI
+	return float(arena_manager.current_arena_data.get("spawn_yaw", PI))
+
+
+func _start_playzone_if_enabled() -> void:
+	## Legacy arenas run the shrinking battle-royale Playzone; Gold Arena opts out (PvE campaign).
+	if playzone == null:
+		return
+	if arena_manager == null or not bool(arena_manager.current_arena_data.get("playzone_enabled", true)):
+		playzone.stop_zone()
+		return
+	var arena_r: float = float(arena_manager.current_arena_data.get("radius", 200.0))
+	playzone.start_zone(fighter, maxf(24.0, arena_r - 10.0))
+
+
 func _apply_preview(champion_id: String, arena_id: String) -> void:
 	current_champion_id = champion_id
 	current_arena_id = arena_id
@@ -318,7 +332,7 @@ func _apply_preview(champion_id: String, arena_id: String) -> void:
 	arena_manager.load_arena(arena_id, fighter, false)
 	fighter.reset_fighter(arena_manager.get_player_spawn())
 	if fighter.visual_root != null:
-		fighter.visual_root.rotation.y = PI
+		fighter.visual_root.rotation.y = _arena_spawn_yaw()
 	if camera_rig != null:
 		camera_rig.target = fighter
 		camera_rig.snap_to_target()

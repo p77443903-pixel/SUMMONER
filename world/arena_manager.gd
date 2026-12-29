@@ -70,7 +70,9 @@ func register_custom_arena(arena_id: String, data: Dictionary) -> void:
 
 
 func is_arena_unlocked(arena_id: String) -> bool:
-	return ArenaRegistry.ARENAS.has(arena_id) or _custom_arenas.has(arena_id)
+	# MODULE 01 STEP 0: Gold Arena lives in its own isolated module (GoldArenaConfig), not in the
+	# preserved 5-arena ArenaRegistry.
+	return ArenaRegistry.ARENAS.has(arena_id) or _custom_arenas.has(arena_id) or GoldArenaConfig.is_gold_arena(arena_id)
 
 
 func has_reserved_slot(arena_id: String) -> bool:
@@ -101,13 +103,27 @@ func load_arena(arena_id: String, target: Node3D, spawn_mobs: bool = true) -> vo
 		push_warning("Arena '%s' is reserved for a future sprint; falling back to heaven_kingdom." % arena_id)
 		arena_id = "heaven_kingdom"
 
+	var is_gold: bool = GoldArenaConfig.is_gold_arena(arena_id)
 	current_arena_id = arena_id
-	current_arena_data = _custom_arenas[arena_id] if _custom_arenas.has(arena_id) else ArenaRegistry.get_arena(arena_id)
+	if _custom_arenas.has(arena_id):
+		current_arena_data = _custom_arenas[arena_id] as Dictionary
+	elif is_gold:
+		current_arena_data = GoldArenaConfig.get_arena_data()
+	else:
+		current_arena_data = ArenaRegistry.get_arena(arena_id)
 	_victory_emitted = false
 	_boss_reward_spawned = false
 
 	_apply_atmosphere(current_arena_data)
-	ArenaBuilder.build_arena(_arena_geometry, current_arena_data)
+	if is_gold:
+		# MODULE 01: Gold Arena uses its own dedicated world builder — never the legacy
+		# shared ArenaBuilder template used by the 5 preserved arenas.
+		GoldArenaWorld.build(_arena_geometry, current_arena_data)
+	else:
+		if _arena_geometry.has_meta("gold_arena_world"):
+			_arena_geometry.remove_meta("gold_arena_world")
+			_arena_geometry.remove_meta("placeholder")
+		ArenaBuilder.build_arena(_arena_geometry, current_arena_data)
 	_wire_world_entities(target)
 	_clear_mobs()
 	_clear_rivals()
@@ -291,6 +307,10 @@ func _clear_mobs() -> void:
 func _spawn_realm_mobs(target: Node3D) -> void:
 	if mob_scene == null:
 		return
+	if GoldArenaConfig.is_gold_arena(current_arena_id):
+		# Gold Arena has its own region-based enemy/boss roster (PASS 4); never borrow the
+		# legacy EnemyRegistry fallback roster.
+		return
 	var pts: Array = current_arena_data.get("spawn_points", [])
 	var roster: Array = EnemyRegistry.get_roster(current_arena_id)
 	var non_boss: Array[Dictionary] = []
@@ -381,6 +401,8 @@ func spawn_rival_for_test(champ_id: String, display_name: String, target: Node3D
 
 func _spawn_rivals(target: Node3D) -> void:
 	if rival_scene == null or rivals_per_match <= 0:
+		return
+	if not bool(current_arena_data.get("rivals_enabled", true)):
 		return
 	var player_champ: String = "aurelius"
 	if target is Fighter:

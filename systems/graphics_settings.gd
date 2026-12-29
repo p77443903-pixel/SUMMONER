@@ -71,7 +71,8 @@ func apply_preset(preset: Preset, sun: DirectionalLight3D, env: Environment, cam
 		Preset.MED:
 			if sun != null:
 				sun.shadow_enabled = true
-				sun.directional_shadow_max_distance = 96.0
+				# MODULE 01 PASS 1: tight shadow frustum around the 3rd-person view (2048 map).
+				sun.directional_shadow_max_distance = 62.0
 			if env != null:
 				env.fog_enabled = true
 			if camera != null:
@@ -81,7 +82,7 @@ func apply_preset(preset: Preset, sun: DirectionalLight3D, env: Environment, cam
 		Preset.HIGH:
 			if sun != null:
 				sun.shadow_enabled = true
-				sun.directional_shadow_max_distance = 148.0
+				sun.directional_shadow_max_distance = 74.0
 			if env != null:
 				env.fog_enabled = true
 			if camera != null:

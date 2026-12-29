@@ -24,6 +24,9 @@ var _lobby_orbit_angle: float = 0.0
 var _dust_timer: float = 0.0
 var _step_timer: float = 0.0
 var _low_hp_timer: float = 0.0
+# MODULE 01 PASS 1 — placeholder cooldowns for the clean combat-arc Ward/Parry + Support Pulse.
+var _ward_cd: float = 0.0
+var _divine_pulse_cd: float = 0.0
 
 
 func _ready() -> void:
@@ -83,6 +86,8 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_ward_cd = maxf(0.0, _ward_cd - delta)
+	_divine_pulse_cd = maxf(0.0, _divine_pulse_cd - delta)
 	if not in_match or ritual_active or fighter == null:
 		return
 
@@ -197,6 +202,8 @@ func enter_arena(champion_id: String, arena_id: String, play_intro: bool = false
 	lobby.hide_lobby()
 	hud.reset_controls()
 	hud.configure_champion_hud(champ_data, current_matchup)
+	hud.update_divine_energy(100.0, 100.0)
+	hud.update_covenant_squad(4, 4, ["CAPTAIN", "ALLY II", "ALLY III", "ALLY IV"])
 	if inventory != null:
 		hud.update_inventory_hud(inventory.get_summary())
 	if fighter.health_component != null:
@@ -551,6 +558,12 @@ func _wire_signals() -> void:
 				if audio != null:
 					audio.play_sfx(&"ability_explosion", -4.0)
 	)
+	# MODULE 01 PASS 1 — clean HUD controls mapped to existing systems (Covenant hooks land in Pass 2).
+	hud.defence_requested.connect(_on_defence_requested)
+	hud.support_requested.connect(_on_support_requested)
+	hud.share_hp_requested.connect(func() -> void: _on_covenant_quick_share("hp"))
+	hud.share_xp_requested.connect(func() -> void: _on_covenant_quick_share("xp"))
+	hud.send_resources_requested.connect(func() -> void: _on_covenant_quick_share("resources"))
 	hud.reset_requested.connect(reset_match)
 	hud.lobby_requested.connect(return_to_lobby)
 	hud.audio_toggle_requested.connect(
@@ -584,3 +597,48 @@ func _wire_signals() -> void:
 				if audio != null:
 					audio.play_sfx(&"ui_click", -6.0)
 	)
+
+
+func _on_defence_requested() -> void:
+	## MODULE 01 PASS 1 — Defence Ward / Parry maps onto the existing Fighter parry stance.
+	if not in_match or fighter == null or _ward_cd > 0.0:
+		return
+	_ward_cd = 0.9
+	fighter.apply_counterstance(0.65)
+	if vfx != null:
+		vfx.spawn_seal_burst(fighter.global_position + Vector3(0.0, 1.0, 0.0))
+	if audio != null:
+		audio.play_sfx(&"ui_click", -8.0)
+
+
+func _on_support_requested() -> void:
+	## MODULE 01 PASS 1 — Support / Divine Pulse placeholder heal+shield (full Covenant pulse in Pass 2).
+	if not in_match or fighter == null or _divine_pulse_cd > 0.0:
+		return
+	_divine_pulse_cd = 6.0
+	fighter.apply_shield(2.0)
+	if fighter.health_component != null and not fighter.health_component.is_dead:
+		fighter.health_component.heal(fighter.health_component.max_health * 0.10)
+		if hud != null:
+			hud.update_player_hp(fighter.health_component.current_health, fighter.health_component.max_health)
+	if vfx != null:
+		vfx.spawn_heal_burst(fighter.global_position + Vector3(0.0, 1.0, 0.0))
+	if hud != null:
+		hud.show_toast("DIVINE PULSE  •  ALLIES RESTORED", Color(0.55, 0.80, 1.0), 1.5)
+	if audio != null:
+		audio.play_sfx(&"ability_pulse", -4.0, 1.2)
+
+
+func _on_covenant_quick_share(kind: String) -> void:
+	## MODULE 01 PASS 1 — One-thumb Covenant Quick-Share (HP / XP / Resources) UI + intent hook.
+	if hud == null:
+		return
+	var title: String = kind.to_upper()
+	var col: Color = Color(0.98, 0.82, 0.45)
+	if kind == "xp":
+		col = Color(0.42, 0.68, 1.0)
+	elif kind == "resources":
+		col = Color(0.55, 0.94, 0.80)
+	hud.show_toast("COVENANT QUICK-SHARE: %s  •  LINKS IN PASS 2" % title, col, 1.5)
+	if audio != null:
+		audio.play_sfx(&"ui_click", -7.0)

@@ -14,20 +14,33 @@ static func build_arena(root: Node3D, data: Dictionary) -> void:
 	var radius: float = float(data["radius"])
 	var is_circle: bool = (data["shape"] as String) == "circle"
 
-	# Phase 1 Realism Polish: floor & structural trim get procedural stone-tile grain, faint
-	# crack veins, and a subtle glowing realm-rune vein in the arena's own accent color --
-	# replacing the flat untextured "plastic" look while keeping the exact same toon lighting
-	# model (and the same positional args toon() always had, so nothing else regresses).
+	# MODULE 01 PASS 1: procedural PBR material pipeline for arena floor/trim/accent surfaces.
+	# Weathered temple stone (world-space tiled), burnished gold filigree trim and emissive
+	# sapphire rune accents replace flat untextured "plastic" surfaces while keeping all
+	# existing realm geometry/collision untouched. (ArenaBuilder.toon() stays for props/tests.)
 	var rune_tint: Color = (data["accent_color"] as Color) * 0.9
-	var m_floor := toon_detailed(
-		data["floor_color"] as Color, data["floor_shadow"] as Color, Color.BLACK, 0.0, 0.04, 0.04, 0.34, Color(0.95, 0.95, 1.0),
-		0.30, 0.22, rune_tint, 0.55, 0.42
-	)
-	var m_trim := toon_detailed(
-		data["trim_color"] as Color, (data["trim_color"] as Color).darkened(0.38), data["trim_color"] as Color, 0.14, 0.24, 0.72, 0.055, (data["trim_color"] as Color).lightened(0.55),
-		0.18, 0.12, rune_tint, 0.0, 0.9
-	)
-	var m_acc := toon(data["accent_color"] as Color, (data["accent_color"] as Color).darkened(0.42), data["accent_color"] as Color, 1.05, 0.36, 0.95, 0.032, Color.WHITE)
+	var m_floor := PBRMaterialFactory.create(PBRMaterialFactory.TEMPLE_STONE, {
+		"base_color": (data["floor_color"] as Color).lightened(0.12),
+		"accent_color": (data["floor_shadow"] as Color).darkened(0.18),
+		"emissive_color": rune_tint,
+		"emissive_energy": 0.50,
+		"world_xz": true,
+		"tile_scale": 0.30,
+		"bump_strength": 0.72,
+	})
+	var m_trim := PBRMaterialFactory.create(PBRMaterialFactory.ROYAL_GOLD, {
+		"base_color": data["trim_color"] as Color,
+		"accent_color": (data["trim_color"] as Color).lightened(0.55),
+		"tile_scale": 2.6,
+		"bump_strength": 0.50,
+	})
+	var m_acc := PBRMaterialFactory.create(PBRMaterialFactory.DIVINE_SAPPHIRE, {
+		"base_color": (data["accent_color"] as Color).darkened(0.12),
+		"accent_color": (data["accent_color"] as Color).lightened(0.25),
+		"emissive_color": data["accent_color"] as Color,
+		"emissive_energy": 1.35,
+		"tile_scale": 2.8,
+	})
 
 	# Solid 400x400 Arena Floor (Layer 1 = World).
 	var floor_body := StaticBody3D.new()

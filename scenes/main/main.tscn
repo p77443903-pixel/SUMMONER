@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://world/arena_manager.gd" id="2_am"]
@@ -11,43 +11,58 @@
 [ext_resource type="Script" path="res://systems/vfx_manager.gd" id="9_vfx"]
 [ext_resource type="Script" path="res://ui/summoning_ritual.gd" id="10_ritual"]
 [ext_resource type="PackedScene" path="res://entities/fighters/rival_champion.tscn" id="11_rival"]
+[ext_resource type="Shader" path="res://assets/shaders/sky_gradient.gdshader" id="12_sky"]
+[ext_resource type="Script" path="res://graphics/lighting_rig.gd" id="13_rig"]
 
-[sub_resource type="ProceduralSkyMaterial" id="SkyMat_default"]
-sky_top_color = Color(0.24, 0.44, 0.84, 1)
-sky_horizon_color = Color(0.92, 0.84, 0.76, 1)
-ground_bottom_color = Color(0.52, 0.68, 0.90, 1)
-ground_horizon_color = Color(0.92, 0.84, 0.76, 1)
+[sub_resource type="ShaderMaterial" id="SkyMat_default"]
+shader = ExtResource("12_sky")
+shader_parameter/zenith_color = Color(0.10, 0.28, 0.78, 1)
+shader_parameter/horizon_color = Color(0.80, 0.76, 0.80, 1)
+shader_parameter/west_color = Color(0.99, 0.85, 0.62, 1)
+shader_parameter/east_color = Color(0.30, 0.06, 0.08, 1)
+shader_parameter/ground_color = Color(0.42, 0.58, 0.86, 1)
+shader_parameter/sun_glow_color = Color(1, 0.90, 0.68, 1)
+shader_parameter/horizon_band = 0.42
+shader_parameter/energy = 1.05
 
 [sub_resource type="Sky" id="Sky_default"]
 sky_material = SubResource("SkyMat_default")
+radiance_size = 2
 
 [sub_resource type="Environment" id="Env_default"]
 background_mode = 2
 sky = SubResource("Sky_default")
-ambient_light_source = 2
+ambient_light_source = 3
 ambient_light_color = Color(0.72, 0.78, 0.96, 1)
-ambient_light_energy = 0.34
+ambient_light_sky_contribution = 1.0
+ambient_light_energy = 0.45
+reflected_light_source = 2
 tonemap_mode = 3
-tonemap_exposure = 0.98
+tonemap_exposure = 1.15
 tonemap_white = 1.08
 glow_enabled = true
+glow_levels/1 = 0.25
+glow_levels/2 = 0.40
 glow_levels/3 = 0.55
-glow_levels/5 = 0.55
-glow_levels/7 = 0.70
-glow_intensity = 0.55
-glow_strength = 0.85
-glow_bloom = 0.06
-glow_blend_mode = 2
-glow_hdr_threshold = 1.05
+glow_levels/4 = 0.55
+glow_levels/5 = 0.45
+glow_levels/6 = 0.30
+glow_intensity = 0.45
+glow_strength = 1.0
+glow_bloom = 0.025
+glow_blend_mode = 1
+glow_hdr_threshold = 0.85
+glow_hdr_scale = 2.0
 fog_enabled = true
 fog_light_color = Color(0.84, 0.86, 0.96, 1)
 fog_density = 0.0045
-fog_aerial_perspective = 0.35
+fog_sky_affect = 0.35
+fog_aerial_perspective = 0.40
 ssao_enabled = false
 adjustment_enabled = true
 adjustment_brightness = 1.02
-adjustment_contrast = 1.05
-adjustment_saturation = 1.08
+adjustment_contrast = 1.06
+adjustment_saturation = 1.10
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -60,16 +75,40 @@ transform = Transform3D(0.82, -0.34, 0.46, 0.0, 0.80, 0.60, -0.57, -0.49, 0.66, 
 light_color = Color(1, 0.95, 0.85, 1)
 light_energy = 0.96
 shadow_enabled = true
-shadow_blur = 1.4
+shadow_blur = 1.15
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+directional_shadow_mode = 1
 directional_shadow_max_distance = 62.0
 directional_shadow_fade_start = 0.82
 
-[node name="ArenaManager" type="Node3D" parent="." node_paths=PackedStringArray("world_environment", "sun_light")]
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+light_color = Color(0.62, 0.72, 0.94, 1)
+light_energy = 0.26
+light_specular = 0.15
+shadow_enabled = false
+
+[node name="RimLight" type="DirectionalLight3D" parent="."]
+light_color = Color(1, 0.90, 0.74, 1)
+light_energy = 0.62
+light_specular = 0.35
+shadow_enabled = false
+
+[node name="LightingRig" type="Node3D" parent="." node_paths=PackedStringArray("world_environment", "sun_light", "fill_light", "rim_light", "camera_rig")]
+script = ExtResource("13_rig")
+world_environment = NodePath("../WorldEnvironment")
+sun_light = NodePath("../SunLight")
+fill_light = NodePath("../FillLight")
+rim_light = NodePath("../RimLight")
+camera_rig = NodePath("../ThirdPersonCamera")
+
+[node name="ArenaManager" type="Node3D" parent="." node_paths=PackedStringArray("world_environment", "sun_light", "lighting_rig")]
 script = ExtResource("2_am")
 mob_scene = ExtResource("4_mob")
 rival_scene = ExtResource("11_rival")
 world_environment = NodePath("../WorldEnvironment")
 sun_light = NodePath("../SunLight")
+lighting_rig = NodePath("../LightingRig")
 
 [node name="PlayerFighter" parent="." instance=ExtResource("3_pf")]
 

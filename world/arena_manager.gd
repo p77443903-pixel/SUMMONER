@@ -16,6 +16,7 @@ signal rival_defeated(rival_name: String, remaining: int, world_pos: Vector3)
 @export var rivals_per_match: int = 2
 @export var world_environment: WorldEnvironment
 @export var sun_light: DirectionalLight3D
+@export var lighting_rig: LightingRig
 
 var current_arena_id: String = "heaven_kingdom"
 var current_arena_data: Dictionary = {}
@@ -249,6 +250,11 @@ func _wire_world_entities(target: Node3D) -> void:
 
 
 func _apply_atmosphere(d: Dictionary) -> void:
+	# MODULE 01 PASS 1: route lighting/sky/fog/bloom through the Three-Point + IBL LightingRig.
+	if lighting_rig != null:
+		lighting_rig.apply_biome(d)
+		_base_sun_energy = float(d.get("sun_energy", 0.80))
+		return
 	if world_environment != null and world_environment.environment != null:
 		var env: Environment = world_environment.environment
 		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:

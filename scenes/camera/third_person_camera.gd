@@ -31,6 +31,7 @@ var _look_touch_index: int = -1
 var _shake_timer: float = 0.0
 var _shake_duration: float = 0.0
 var _shake_intensity: float = 0.0
+var _kick: Vector2 = Vector2.ZERO
 var _rng := RandomNumberGenerator.new()
 
 
@@ -96,6 +97,20 @@ func trigger_shake(intensity: float = 0.28, duration: float = 0.28) -> void:
 	_shake_timer = maxf(_shake_timer, duration)
 
 
+## Directional impact kick: the view jolts along the blow, then settles.
+func kick(world_dir: Vector3, strength: float) -> void:
+	if reduced_motion or camera == null:
+		return
+	var local: Vector3 = camera.global_transform.basis.inverse() * world_dir
+	var screen := Vector2(local.x, local.y - local.z * 0.6)
+	if screen.length_squared() > 0.001:
+		_kick = screen.normalized() * strength
+
+
+func get_kick() -> Vector2:
+	return _kick
+
+
 func snap_to_target() -> void:
 	if target != null:
 		global_position = target.global_position + follow_offset
@@ -110,6 +125,7 @@ func reset_camera() -> void:
 	_right_mouse_dragging = false
 	_shake_timer = 0.0
 	_shake_intensity = 0.0
+	_kick = Vector2.ZERO
 	current_distance = spring_length
 	snap_to_target()
 
@@ -191,19 +207,18 @@ func _resolve_camera_collision(delta: float, instant: bool) -> void:
 func _apply_shake(delta: float) -> void:
 	if camera == null:
 		return
+	var offset: Vector2 = _kick
+	_kick = _kick.lerp(Vector2.ZERO, clampf(delta * 14.0, 0.0, 1.0))
+	if _kick.length() < 0.004:
+		_kick = Vector2.ZERO
 	if _shake_timer > 0.0:
 		_shake_timer = maxf(0.0, _shake_timer - delta)
-		var falloff: float = _shake_timer / maxf(0.01, _shake_duration)
-		var mag: float = _shake_intensity * falloff
-		camera.h_offset = _rng.randf_range(-mag, mag)
-		camera.v_offset = _rng.randf_range(-mag, mag)
+		var mag: float = _shake_intensity * _shake_timer / maxf(0.01, _shake_duration)
+		offset += Vector2(_rng.randf_range(-mag, mag), _rng.randf_range(-mag, mag))
 		if _shake_timer == 0.0:
 			_shake_intensity = 0.0
-			camera.h_offset = 0.0
-			camera.v_offset = 0.0
-	else:
-		camera.h_offset = 0.0
-		camera.v_offset = 0.0
+	camera.h_offset = offset.x
+	camera.v_offset = offset.y
 
 
 func _apply_rotation() -> void:

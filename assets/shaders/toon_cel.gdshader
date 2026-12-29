@@ -60,7 +60,7 @@ void fragment() {
 	// Subtle cool-tinted fresnel rim keeps silhouettes distinct even inside shadow bands.
 	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 	float rim = pow(1.0 - ndotv, rim_power) * rim_strength;
-	vec3 emission = emission_color.rgb * emission_energy + rim_color.rgb * rim * 0.22 + flash_color.rgb * flash_amount * 0.78;
+	vec3 emission = emission_color.rgb * emission_energy + rim_color.rgb * rim * 0.22 + flash_color.rgb * flash_amount * 1.6;
 
 	if (crack_strength > 0.001) {
 		// Thin dark crack veins carved from the same noise field (cheap, no extra texture read).

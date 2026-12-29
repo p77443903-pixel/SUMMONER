@@ -201,7 +201,10 @@ func _living_mobs() -> Array[SentinelEnemy]:
 func _hit_mob(mob: SentinelEnemy, dmg: float, knockback: float, src: Vector3) -> bool:
 	if mob == null or not is_instance_valid(mob) or mob.hurtbox == null:
 		return false
-	return mob.hurtbox.receive_hit(dmg, knockback, src)
+	var applied: bool = mob.hurtbox.receive_hit(dmg, knockback, src)
+	if applied and fighter != null:
+		fighter.hit_landed_on.emit(mob.hurtbox.global_position, dmg)
+	return applied
 
 
 func _play_sfx(sound_id: StringName, db: float = -2.0, pitch: float = 1.0) -> void:
@@ -233,6 +236,9 @@ func _unshaded_mat(col: Color, alpha: float = 1.0) -> StandardMaterial3D:
 
 
 func _spawn_expanding_ring(pos: Vector3, max_radius: float, col: Color, dur: float = 0.48, height: float = 0.14) -> void:
+	if fighter != null and fighter.champion_id in ["aurelius", "vesper"]:
+		CombatFX.ground_fx(_active_nodes_root, pos, max_radius, col, dur + 0.1, 1.0 if fighter.champion_id == "vesper" else 0.0)
+		return
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.78
@@ -360,17 +366,7 @@ func _aurelius_ult_wrath() -> void:
 	var radius: float = 5.8
 
 	# Brief golden reticle telegraph before sky beam crashes down!
-	var mark := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = radius - 0.35
-	tm.outer_radius = radius
-	tm.rings = 32
-	tm.ring_segments = 6
-	mark.mesh = tm
-	mark.material_override = _unshaded_mat(Color(1.0, 0.82, 0.22), 0.88)
-	_active_nodes_root.add_child(mark)
-	mark.global_position = Vector3(target_pos.x, 0.14, target_pos.z)
-	mark.scale = Vector3(1.0, 0.18, 1.0)
+	var mark := CombatFX.ground_fx(_active_nodes_root, Vector3(target_pos.x, target_pos.y, target_pos.z), radius, Color(1.0, 0.82, 0.22), 0.32, 0.0, true)
 
 	_play_sfx(&"ability_beam", -1.0, 1.0)
 	_active_timers.append({
@@ -484,27 +480,7 @@ func _vesper_ult_nether_domain() -> void:
 	_play_sfx(&"ability_beam", -1.5, 0.65)
 	_shake(0.22, 0.35)
 
-	var zone := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = 0.65
-	cm.radial_segments = 28
-	zone.mesh = cm
-	zone.material_override = _unshaded_mat(Color(0.46, 0.14, 0.78), 0.42)
-	_active_nodes_root.add_child(zone)
-	zone.global_position = Vector3(center.x, 0.32, center.z)
-
-	var border := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = radius - 0.32
-	tm.outer_radius = radius
-	tm.rings = 32
-	border.mesh = tm
-	border.material_override = _unshaded_mat(Color(0.76, 0.36, 1.0), 0.92)
-	border.scale = Vector3(1.0, 0.22, 1.0)
-	border.position = Vector3(0.0, -0.18, 0.0)
-	zone.add_child(border)
+	var zone := CombatFX.ground_fx(_active_nodes_root, center, radius, Color(0.66, 0.26, 0.98), 4.0, 1.0, true)
 
 	_active_timers.append({
 		"elapsed": 0.0,

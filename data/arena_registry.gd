@@ -33,11 +33,12 @@ const ARENAS: Dictionary = {
 		"ambient_energy": 0.28,
 		"sun_color": Color(1.0, 0.90, 0.68),
 		"sun_energy": 0.80,
+		"exposure": 0.6, # White marble washed out combat effects at the default exposure.
 		"sun_rot_x": -32.0,
 		"sun_rot_y": -38.0,
 		"fog_color": Color(0.84, 0.84, 0.96),
 		"fog_density": 0.0009,
-		"glow_intensity": 0.60,
+		"glow_intensity": 0.35,
 		"mob_name": "CELESTIAL KNIGHT",
 		"mob_armor": Color(0.50, 0.48, 0.48),
 		"mob_trim": Color(0.94, 0.72, 0.22),
